@@ -1,5 +1,38 @@
 #include "Geometry.h"
 
+void Geometry::PopBackInstances() { 
+	if (!m_instances.empty()) { 
+		m_instances.pop_back(); 
+		m_numInstances--; 
+		m_actionLog.PushLog({ AC_Erase, m_numInstances });
+	} 
+}
+
+void Geometry::PushBackInstances(Instance inst) { 
+	m_instances.push_back(inst); 
+	m_numInstances++; 
+	m_actionLog.PushLog({ AC_Add, m_numInstances - 1 });
+}
+
+void Geometry::ClearInstances() { 
+	m_instances.clear(); 
+	m_numInstances = 0; 
+	m_actionLog.PushLog({ AC_Clear });
+}
+
+void Geometry::FillInstances(std::vector<Instance> instances) { 
+	m_instances = instances; 
+	m_actionLog.PushLog({ AC_Fill });
+}
+
+void Geometry::EraseInstance(int id) { 
+	if (id >= 0 && id < m_numInstances) { 
+		m_instances.erase(m_instances.begin() + id); 
+		m_numInstances--;
+		m_actionLog.PushLog({ AC_Erase, id });
+	} 
+}
+
 Cube::Cube() {
 	SetVertices({
 			{{-1.0f, -1.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},

@@ -145,7 +145,6 @@ namespace Engine {
 
 	void SceneTranslator::showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time)
 	{
-		ImGui::ShowDemoWindow();
 		ImGui::Begin("Menu");
 		if (ImGui::TreeNode("Cube Instances")) {
 			if (ImGui::Button("- Instance")) {
@@ -169,7 +168,7 @@ namespace Engine {
 					glm::vec3 newPos = { float(rand() % 20) - 10,float(rand() % 20) - 10,float(rand() % 20) - 10 };
 					m_scene->PushBackCube({ {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} }, -1);
 				}
-				m_scene->GetCube()->FillInstances(insts);
+				//m_scene->GetCube()->FillInstances(insts);
 				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
 			}
 			ImGui::Text("NumInstances: %.d", m_scene->GetCube()->GetInstances().size());
@@ -263,15 +262,37 @@ namespace Engine {
 			glfwSetTime(0.0f);
 	}
 	
-	/*
-	ImGuiWindowFlags window_flags = ImGuiWindowFlags_HorizontalScrollbar;
-    if (disable_mouse_wheel)
-        window_flags |= ImGuiWindowFlags_NoScrollWithMouse;
-    ImGui::BeginChild("ChildL", ImVec2(ImGui::GetContentRegionAvail().x * 0.5f, 260), ImGuiChildFlags_None, window_flags);
-    for (int i = 0; i < 100; i++)
-        ImGui::Text("%04d: scrollable region", i);
-    ImGui::EndChild();
-	*/
+	void SceneTranslator::showImGuiLog() {
+		ImGui::Begin("ActionLog");
+
+		ImGuiWindowFlags window_flags = ImGuiWindowFlags_HorizontalScrollbar;
+		
+		if (ImGui::Button("Clear CubeLog")) 
+			m_scene->GetCube()->GetActionLog()->ClearLog();
+
+		ImGui::BeginChild("CubeLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
+		ActionLog codifiedCubeLogs = *m_scene->GetCube()->GetActionLog();
+		for (int i = 0; i < codifiedCubeLogs.GetLogs().size(); i++) {
+			std::string s = "Cube: " + codifiedCubeLogs.ParseLog(i);
+			ImGui::Text(s.c_str());
+		}
+		ImGui::EndChild();
+
+		ImGui::Separator();
+
+		if (ImGui::Button("Clear LineLog"))
+			m_scene->GetLine()->GetActionLog()->ClearLog();
+
+		ImGui::BeginChild("LineLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
+		ActionLog codifiedLineLogs = *m_scene->GetLine()->GetActionLog();
+		for (int i = 0; i < codifiedLineLogs.GetLogs().size(); i++) {
+			std::string s = "Line: " + codifiedLineLogs.ParseLog(i);
+			ImGui::Text(s.c_str());
+		}
+		ImGui::EndChild();
+		
+		ImGui::End();
+	}
 
 	void SceneTranslator::Tree(VkDevice device, int maxDepth) {
 		std::vector<Instance> parts;

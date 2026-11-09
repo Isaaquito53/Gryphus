@@ -2,6 +2,7 @@
 
 #include "vertex.h"
 #include <memory>
+#include "ActionLog.h"
 
 // Parent Geometry Class
 class Geometry
@@ -17,6 +18,8 @@ public:
 	Instance& GetInstance(int id) { return m_instances[id]; }
 	int* GetNumInstances() { return &m_numInstances; }	// Pointer -> ImGui param
 
+	ActionLog* GetActionLog() { return &m_actionLog; }
+
 	// Setters
 	void SetVertices(std::vector<Vertex> vertices) { m_vertices = vertices; }
 	void SetIndices(std::vector<uint32_t> indices) { m_indices = indices; }
@@ -26,17 +29,20 @@ public:
 	}
 
 	// Instance Managing
-	void PopBackInstances() { if (!m_instances.empty()) { m_instances.pop_back(); m_numInstances--; } }
-	void PushBackInstances(Instance inst) { m_instances.push_back(inst); m_numInstances++; }
-	void ClearInstances() { m_instances.clear(); m_numInstances = 0; }
-	void FillInstances(std::vector<Instance> instances) { m_instances = instances; }
-	void EraseInstance(int id) { if (id >= 0 && id < m_numInstances) { m_instances.erase(m_instances.begin() + id); m_numInstances--; } }
+	void PopBackInstances();
+	void PushBackInstances(Instance inst);
+	void ClearInstances();
+	void FillInstances(std::vector<Instance> instances);
+	void EraseInstance(int id);
 
 private:
 	std::vector<Vertex> m_vertices;
 	std::vector<uint32_t> m_indices;
 	std::vector<Instance> m_instances;
 	int m_numInstances = 0;
+
+	// Used to have a log of every change that is made in a geometry
+	ActionLog m_actionLog;
 };
 
 // Cube class (child from Geometry)

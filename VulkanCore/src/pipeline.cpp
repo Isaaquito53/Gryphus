@@ -1056,6 +1056,7 @@ namespace Engine {
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 		m_sceneTranslator.showImGuiOptions(device, cmdBufferIndex, engine_time);
+		m_sceneTranslator.showImGuiLog();
 		m_sceneTranslator.showInstanceMenu(device, cmdBufferIndex);
 		ImGui::Render();
 		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commandBuffers[cmdBufferIndex], 0);
