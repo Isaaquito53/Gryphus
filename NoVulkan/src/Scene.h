@@ -1,0 +1,63 @@
+#pragma once
+
+#include "Geometry.h"
+#include "Camera.h"
+
+// Scene handles things related to CPU scene representation (the geometries, the cam, ...)
+// In this version, it also handles instance selection for cubes and connections (lines connecting cubes)
+
+class Scene
+{
+public:
+	// Calls Cube & Line & Camera constructors
+	Scene() {};
+	~Scene() {};
+
+	// Getters
+	Cube* GetCube() { return &m_cube; }
+	Line* GetLine() { return &m_line; }
+	Camera* GetCam() { return &m_cam; }					// Pointer -> ImGui param
+	int GetSelectedInstance() { return m_selectedInstance; }
+	bool* GetDrawRays() { return &m_drawRays; }
+
+	// Setters
+	void SetSelectedInstance(int id) { m_selectedInstance = id; }
+
+	// --- Instance Selection ---
+	// Returns the 3d world coord where user clicked at (from view/cam perspective)
+	glm::vec3 RayCasting(glm::mat4 projection, glm::mat4 view, int w, int h);
+	// Checks if any body/instance has been selected (this function was done for sphere selection, not cube selection)
+	int SelectionCheck(glm::vec3 ray);
+	// Makes the corresponding changes to a body/instance when it is selected
+	void MarkBody(int instanceID);
+	// Returns the previous&current InstanceID to change its color from gpu
+	std::vector<int> SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h);
+
+	//InstanceParams ShowSelectedMenu();
+
+	// Given a custom axis and an angle converts that into the three euler angles
+	// This function is from "https://www.euclideanspace.com/maths/geometry/rotations/conversions/angleToEuler/index.htm"
+	glm::vec3 ToEulerAngles(glm::vec3 axis, float angle);
+	// Push back a new cube
+	void PushBackCube(Instance cubeInst, int lineID);
+	// Clear cubes instance vector
+	void ClearCube();
+	// Push back new line
+	void PushBackLine(Instance lineInst, int p1, int p2);
+	// Clear lines instance vector
+	void ClearLine();
+	// Given 2 points creates a new line connecting those two
+	void AddConnection(int c1, int c2);
+	// Called when any point of a connection has changed
+	void UpdateConnection(int cubeID);
+	// Deletes the last cube and all its connections if needed
+	void EraseConnection(int cubeID);
+
+private:
+	Cube m_cube;
+	Line m_line;
+	Camera m_cam;
+	float m_selectionDist = 100.0;
+	int m_selectedInstance = -1;
+	bool m_drawRays = false;
+};

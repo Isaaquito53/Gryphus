@@ -1,0 +1,97 @@
+#pragma once
+
+#include "Scene.h"
+#include "buffer.h"
+
+namespace Engine {
+	const int MAX_INSTANCES = 1024;
+
+	class GeometryBuffers {
+	public:
+		GeometryBuffers() {};
+		~GeometryBuffers() {};
+
+		// Getters
+		VkBuffer GetVertexBuffer() { return vertexBuffer; }
+		VkDeviceMemory GetVertexBufferMemory() { return vertexBufferMemory; }
+
+		VkBuffer GetInstanceBuffer() { return instanceBuffer; }
+		VkDeviceMemory GetInstanceBufferMemory() { return instanceBufferMemory; }
+
+		VkBuffer GetIndexBuffer() { return indexBuffer; }
+		VkDeviceMemory GetIndexBufferMemory() { return indexBufferMemory; }
+
+		// Setter
+		void LinkGeometry(Geometry* sceneGeom) { geom = sceneGeom; }
+
+		// Destroyers
+		void DestroyVkBuffers(VkDevice device);
+
+		// Vertex 
+		void createVertexBuffer(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
+		// Instance
+		void createInstanceBuffer(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
+		// InstanceID = -1: update all instances, Param = NA: update entire instanceID
+		void updateInstanceBuffer(VkDevice device, int instanceID, InstanceParams param);
+		// Index
+		void createIndexBuffer(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
+
+	private:
+		VkBuffer vertexBuffer;
+		VkDeviceMemory vertexBufferMemory;
+
+		VkBuffer instanceBuffer;
+		VkDeviceMemory instanceBufferMemory;
+
+		VkBuffer indexBuffer;
+		VkDeviceMemory indexBufferMemory;
+
+		Geometry* geom;
+	};
+
+	class SceneTranslator
+	{
+	public:
+		SceneTranslator() ;
+		~SceneTranslator() {};
+
+		// Getters
+
+		Scene* GetScene() { return m_scene; }
+		GeometryBuffers* GetCubeBuffs() { return m_cubeBuffs; }
+		GeometryBuffers* GetLineBuffs() { return m_lineBuffs; }
+
+		// Setup Everything (creates the needed buffers)
+		void Setup(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
+
+		// Destroyer
+		void Destroy(VkDevice device) { m_cubeBuffs->DestroyVkBuffers(device); m_lineBuffs->DestroyVkBuffers(device); }
+
+		void showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time);
+		void showImGuiLog();
+
+		void updateCam(float time);
+
+		void selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h);
+		void showInstanceMenu(VkDevice device, unsigned int cmdBufferIndex);
+
+	private:
+		void Tree(VkDevice device, int maxDepth);
+		void RecursiveTree(std::vector<Instance>& parts, int maxDepth, int depth, Instance parent);
+
+		// Main usage
+
+		Scene* m_scene;
+		GeometryBuffers* m_cubeBuffs;
+		GeometryBuffers* m_lineBuffs;
+
+		// ImGui auxs
+
+		float m_time = 0.0;
+		int m_maxDepth = 0;
+		float m_angL = 25;
+		float m_angR = -35;
+		glm::vec3 m_p1;
+		glm::vec3 m_p2;
+	};
+}

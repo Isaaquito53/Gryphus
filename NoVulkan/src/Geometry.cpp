@@ -1,0 +1,72 @@
+#include "Geometry.h"
+
+Cube::Cube() {
+	SetVertices({
+			{{-1.0f, -1.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
+			{{1.0f, -1.0f, 1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+			{{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+			{{-1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
+			{{1.0f, 1.0f, -1.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+			{{1.0f, -1.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
+			{{-1.0f, -1.0f, -1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
+			{{-1.0f, 1.0f, -1.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
+		});
+	PushBackElement({ {1.0, 1.0, 1.0}, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(1.0f, 1.0f, 1.0f), {0.0f, 0.0f, 0.0f} }, -1);
+	SetIndices({
+			0, 1, 2, 2, 3, 0,
+			4, 5, 6, 6, 7, 4,
+			1, 5, 2, 5, 4, 2,
+			6, 0, 7, 0, 3, 7,
+			2, 4, 3, 4, 7, 3,
+			6, 5, 0, 5, 1, 0
+		});
+}
+
+void Cube::PushBackElement(Instance inst, int lineID) {
+	PushBackInstances(inst);
+	conns.push_back({ {lineID} });
+}
+
+void Cube::Attach(int c, int l) {
+	conns[c].push_back(l);
+}
+
+void Cube::Unattach(int c, int l) {
+	if (conns[c].size() >= 0) {
+		for (int i = 0; i < conns[c].size(); i++) {
+			if (conns[c][i] == l)
+				conns[c].erase(conns[c].begin() + i);
+		}
+	}
+	else
+		conns[c][0] = -1;
+}
+
+
+void Cube::ClearElements() {
+	ClearInstances();
+	conns.clear();
+}
+
+Line::Line() {
+	SetVertices({
+			{{0.0f, 0.0f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+			{{0.0f, 0.0f, 0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}}
+		});
+	PushBackElement({ {1.0, 1.0, 1.0}, glm::vec3(0.0f, 0.0f, -0.5f), glm::vec3(0.0f, 0.0f, 0.5f), {0.0f, 0.0f, 0.0f} }, -1, -1);
+	SetIndices({
+			0, 1
+		});
+}
+
+void Line::PushBackElement(Instance inst, int cube1, int cube2) {
+	PushBackInstances(inst);
+	p1s.push_back(cube1);
+	p2s.push_back(cube2);
+}
+
+void Line::ClearElements() {
+	ClearInstances();
+	p1s.clear();
+	p2s.clear();
+}
