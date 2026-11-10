@@ -69,6 +69,7 @@ namespace Engine {
 
 		void showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time);
 		void showImGuiLog();
+		void showImGuiConnections();
 
 		void updateCam(float time);
 
@@ -93,5 +94,7 @@ namespace Engine {
 		float m_angR = -35;
 		glm::vec3 m_p1;
 		glm::vec3 m_p2;
+		bool m_cubeLog = true;
+		bool m_lineLog = true;
 	};
 }

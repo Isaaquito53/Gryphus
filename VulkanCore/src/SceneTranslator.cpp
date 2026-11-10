@@ -145,6 +145,7 @@ namespace Engine {
 
 	void SceneTranslator::showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time)
 	{
+		//ImGui::ShowDemoWindow();
 		ImGui::Begin("Menu");
 		if (ImGui::TreeNode("Cube Instances")) {
 			if (ImGui::Button("- Instance")) {
@@ -267,30 +268,79 @@ namespace Engine {
 
 		ImGuiWindowFlags window_flags = ImGuiWindowFlags_HorizontalScrollbar;
 		
+		ImGui::Checkbox("CubeLog?", &m_cubeLog); ImGui::SameLine();
 		if (ImGui::Button("Clear CubeLog")) 
 			m_scene->GetCube()->GetActionLog()->ClearLog();
-
-		ImGui::BeginChild("CubeLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
-		ActionLog codifiedCubeLogs = *m_scene->GetCube()->GetActionLog();
-		for (int i = 0; i < codifiedCubeLogs.GetLogs().size(); i++) {
-			std::string s = "Cube: " + codifiedCubeLogs.ParseLog(i);
-			ImGui::Text(s.c_str());
+		if (m_cubeLog) {
+			ImGui::BeginChild("CubeLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
+			ActionLog codifiedCubeLogs = *m_scene->GetCube()->GetActionLog();
+			int i = codifiedCubeLogs.GetLogs().size() - 25;
+			if (i < 0) i = 0;
+			for (i; i < codifiedCubeLogs.GetLogs().size(); i++) {
+				std::string s = "Cube: " + codifiedCubeLogs.ParseLog(i);
+				ImGui::Text(s.c_str());
+			}
+			ImGui::EndChild();
 		}
-		ImGui::EndChild();
 
 		ImGui::Separator();
 
+		ImGui::Checkbox("LineLog?", &m_lineLog); ImGui::SameLine();
 		if (ImGui::Button("Clear LineLog"))
 			m_scene->GetLine()->GetActionLog()->ClearLog();
-
-		ImGui::BeginChild("LineLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
-		ActionLog codifiedLineLogs = *m_scene->GetLine()->GetActionLog();
-		for (int i = 0; i < codifiedLineLogs.GetLogs().size(); i++) {
-			std::string s = "Line: " + codifiedLineLogs.ParseLog(i);
-			ImGui::Text(s.c_str());
+		if (m_lineLog) {
+			ImGui::BeginChild("LineLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
+			ActionLog codifiedLineLogs = *m_scene->GetLine()->GetActionLog();
+			for (int i = 0; i < codifiedLineLogs.GetLogs().size(); i++) {
+				std::string s = "Line: " + codifiedLineLogs.ParseLog(i);
+				ImGui::Text(s.c_str());
+			}
+			ImGui::EndChild();
 		}
-		ImGui::EndChild();
 		
+		ImGui::End();
+	}
+
+	void SceneTranslator::showImGuiConnections() {
+		ImGui::Begin("Cube-line relations");
+		if (ImGui::BeginTable("Connections", 2)) {
+			ImGui::TableSetupColumn("Cube");
+			ImGui::TableSetupColumn("Lines connected to");
+			ImGui::TableHeadersRow();
+
+			for (int row = 0; row < *m_scene->GetCube()->GetNumInstances(); row++){
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				ImGui::TextUnformatted(std::to_string(row).c_str());
+				ImGui::TableSetColumnIndex(1);
+				std::string sConns = "";
+				for (int conn = 0; conn < m_scene->GetCube()->GetConns(row).size(); conn++)
+					sConns += std::to_string(m_scene->GetCube()->GetConns(row)[conn]) + " ";
+				ImGui::TextUnformatted(sConns.c_str());
+			}
+			ImGui::EndTable();
+		}
+
+		if (ImGui::BeginTable("Lines", 3)) {
+			ImGui::TableSetupColumn("Line");
+			ImGui::TableSetupColumn("P1");
+			ImGui::TableSetupColumn("P2");
+			ImGui::TableHeadersRow();
+
+			for (int row = 0; row < *m_scene->GetLine()->GetNumInstances(); row++) {
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				ImGui::TextUnformatted(std::to_string(row).c_str());
+				int p1 = m_scene->GetLine()->GetP1(row);
+				ImGui::TableSetColumnIndex(1);
+				ImGui::TextUnformatted(std::to_string(p1).c_str());
+				int p2 = m_scene->GetLine()->GetP2(row);
+				ImGui::TableSetColumnIndex(2);
+				ImGui::TextUnformatted(std::to_string(p2).c_str());
+
+			}
+			ImGui::EndTable();
+		}
 		ImGui::End();
 	}
 

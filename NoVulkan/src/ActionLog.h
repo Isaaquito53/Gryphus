@@ -4,7 +4,8 @@
 
 enum ActionCodes
 {
-	AC_NA = -1, AC_Erase = 0, AC_Add = 1, AC_Clear = 2, AC_Fill = 3
+	AC_NA = -1, AC_Erase = 0, AC_Add = 1, AC_Clear = 2, AC_Fill = 3, 
+	AC_Conn = 4, AC_Attach = 5, AC_Unattach = 6
 };
 
 class ActionLog
@@ -32,6 +33,9 @@ private:
 	std::string ParseAdd(std::vector<int> codifiedLog);
 	std::string ParseClear(std::vector<int> codifiedLog);
 	std::string ParseFill(std::vector<int> codifiedLog);
+	std::string ParseConnection(std::vector<int> codifiedLog);
+	std::string ParseAttach(std::vector<int> codifiedLog);
+	std::string ParseUnattach(std::vector<int> codifiedLog);
 
 	std::vector<std::vector<int>> codifiedLogs;
 };

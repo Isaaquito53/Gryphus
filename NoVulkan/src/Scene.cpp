@@ -257,7 +257,7 @@ void Scene::AddConnection(int c1, int c2) {
 
 void Scene::UpdateConnection(int cubeID) {
 	std::vector<int> conns = m_cube.GetConns(cubeID);
-	// For each connection atteched to this point update its p1 or p2
+	// For each connection attached to this point update its p1 or p2
 	for (int i = 0; i < conns.size(); i++) {
 		if (conns[i] != -1) {
 			int p1 = m_line.GetP1(conns[i]);

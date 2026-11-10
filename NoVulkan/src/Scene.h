@@ -47,6 +47,7 @@ public:
 	// Clear lines instance vector
 	void ClearLine();
 	// Given 2 points creates a new line connecting those two
+	// This function creates a new bilateral relation cubes-line
 	void AddConnection(int c1, int c2);
 	// Called when any point of a connection has changed
 	void UpdateConnection(int cubeID);

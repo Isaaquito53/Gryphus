@@ -58,10 +58,14 @@ Cube::Cube() {
 void Cube::PushBackElement(Instance inst, int lineID) {
 	PushBackInstances(inst);
 	conns.push_back({ {lineID} });
+	if (lineID != -1)
+		GetActionLog()->PushLog({ AC_Attach, *GetNumInstances() - 1, lineID});
 }
 
 void Cube::Attach(int c, int l) {
 	conns[c].push_back(l);
+	if (l != -1)
+		GetActionLog()->PushLog({AC_Attach, c, l});
 }
 
 void Cube::Unattach(int c, int l) {
@@ -73,6 +77,7 @@ void Cube::Unattach(int c, int l) {
 	}
 	else
 		conns[c][0] = -1;
+	GetActionLog()->PushLog({ AC_Unattach, c, l });
 }
 
 
@@ -96,6 +101,8 @@ void Line::PushBackElement(Instance inst, int cube1, int cube2) {
 	PushBackInstances(inst);
 	p1s.push_back(cube1);
 	p2s.push_back(cube2);
+	if (cube1 != -1 && cube2 != -1)
+		GetActionLog()->PushLog({ AC_Conn, *GetNumInstances() - 1, cube1, cube2 });
 }
 
 void Line::ClearElements() {
