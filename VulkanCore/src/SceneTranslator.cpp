@@ -262,14 +262,14 @@ namespace Engine {
 		if (ImGui::IsKeyReleased(ImGuiKey_R))
 			glfwSetTime(0.0f);
 	}
-	
+
 	void SceneTranslator::showImGuiLog() {
 		ImGui::Begin("ActionLog");
 
 		ImGuiWindowFlags window_flags = ImGuiWindowFlags_HorizontalScrollbar;
-		
+
 		ImGui::Checkbox("CubeLog?", &m_cubeLog); ImGui::SameLine();
-		if (ImGui::Button("Clear CubeLog")) 
+		if (ImGui::Button("Clear CubeLog"))
 			m_scene->GetCube()->GetActionLog()->ClearLog();
 		if (m_cubeLog) {
 			ImGui::BeginChild("CubeLog", ImVec2(ImGui::GetContentRegionAvail().x, 130), ImGuiChildFlags_None, window_flags);
@@ -297,7 +297,7 @@ namespace Engine {
 			}
 			ImGui::EndChild();
 		}
-		
+
 		ImGui::End();
 	}
 
@@ -308,7 +308,7 @@ namespace Engine {
 			ImGui::TableSetupColumn("Lines connected to");
 			ImGui::TableHeadersRow();
 
-			for (int row = 0; row < *m_scene->GetCube()->GetNumInstances(); row++){
+			for (int row = 0; row < *m_scene->GetCube()->GetNumInstances(); row++) {
 				ImGui::TableNextRow();
 				ImGui::TableSetColumnIndex(0);
 				ImGui::TextUnformatted(std::to_string(row).c_str());
@@ -397,10 +397,20 @@ namespace Engine {
 
 	void SceneTranslator::selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h) {
 		std::vector<int> instanceID = m_scene->SelectBody(ubo.proj, ubo.view, w, h);
-		if (instanceID[0] != -1)
-			m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], COLOR);
-		if (instanceID[1] != -1)
-			m_cubeBuffs->updateInstanceBuffer(device, instanceID[1], COLOR);
+		// Selected cube translation
+		if (instanceID[1] == -2) {
+			m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], TRANSLATION);
+			m_scene->UpdateConnection(instanceID[0]);
+			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+		}
+		else {
+			// Selection
+			if (instanceID[0] != -1)
+				m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], COLOR);
+			if (instanceID[1] != -1)
+				m_cubeBuffs->updateInstanceBuffer(device, instanceID[1], COLOR);
+		}
+
 		m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 	}
 
@@ -444,21 +454,39 @@ namespace Engine {
 					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelectedInstance(), ROTATION);
 				ImGui::TreePop();
 			}
-			if (ImGui::Button("Random Connection")) {
-				// Create new node (cube)
-				glm::vec3 newPos = { float(rand() % 20) - 10,float(rand() % 20) - 10,float(rand() % 20) - 10 };
-				Instance newInst = { {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} };
-				// Add new connection to the current and new cubes.
-				// When adding a new connection to a cube that is already in the scene, 
-				// instead of doing a push_back we can call Cube.Attach(cubeID, lineID)
-				m_scene->GetCube()->Attach(selectedID, m_scene->GetLine()->GetInstances().size());
-				m_scene->PushBackCube(newInst, m_scene->GetLine()->GetInstances().size());
-				// Add connection (linking these cubes to a new line)
-				m_scene->AddConnection(selectedID, *m_scene->GetCube()->GetNumInstances() - 1);
-				// Update the entire buffer for lines and cubes
-				m_lineBuffs->updateInstanceBuffer(device, -1, NA);
-				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
+			if (ImGui::TreeNode("Connections")) {
+				ImGui::SliderInt("Connect to", &m_connectTo, 0, *m_scene->GetCube()->GetNumInstances());
+
+				if (ImGui::Button("Connect") && m_connectTo != -1) {
+					// Connect the selected cube and the other cube to a new line
+					m_scene->GetCube()->Attach(selectedID, m_scene->GetLine()->GetInstances().size());
+					m_scene->GetCube()->Attach(m_connectTo, m_scene->GetLine()->GetInstances().size());
+					// Add connection (linking these cubes to a new line)
+					m_scene->AddConnection(selectedID, m_connectTo);
+					// Update the entire buffer for lines and cubes
+					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+					m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
+				}
+
+				if (ImGui::Button("Random Connection")) {
+					// Create new node (cube)
+					glm::vec3 newPos = { float(rand() % 20) - 10,float(rand() % 20) - 10,float(rand() % 20) - 10 };
+					Instance newInst = { {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} };
+					// Add new connection to the current and new cubes.
+					// When adding a new connection to a cube that is already in the scene, 
+					// instead of doing a push_back we can call Cube.Attach(cubeID, lineID)
+					m_scene->GetCube()->Attach(selectedID, m_scene->GetLine()->GetInstances().size());
+					m_scene->PushBackCube(newInst, m_scene->GetLine()->GetInstances().size());
+					// Add connection (linking these cubes to a new line)
+					m_scene->AddConnection(selectedID, *m_scene->GetCube()->GetNumInstances() - 1);
+					// Update the entire buffer for lines and cubes
+					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+					m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
+				}
+
+				ImGui::TreePop();
 			}
+
 			if (ImGui::Button("Erase this instance")) {
 				m_scene->SetSelectedInstance(-1);
 				m_scene->EraseConnection(selectedID);

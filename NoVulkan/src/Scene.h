@@ -30,8 +30,12 @@ public:
 	int SelectionCheck(glm::vec3 ray);
 	// Makes the corresponding changes to a body/instance when it is selected
 	void MarkBody(int instanceID);
-	// Returns the previous&current InstanceID to change its color from gpu
+	// Returns the previous&current InstanceID to change its color from gpu.
+	// If translateSlection is enabled, returns the current InstanceID and -2, 
+	// a code to indicate a change in the translation of the selected cube.
 	std::vector<int> SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h);
+	// Translates the selected cube to the projected position
+	void TranslateSelection(glm::vec3 ray);
 
 	//InstanceParams ShowSelectedMenu();
 

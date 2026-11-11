@@ -96,5 +96,6 @@ namespace Engine {
 		glm::vec3 m_p2;
 		bool m_cubeLog = true;
 		bool m_lineLog = true;
+		int m_connectTo = -1;
 	};
 }
