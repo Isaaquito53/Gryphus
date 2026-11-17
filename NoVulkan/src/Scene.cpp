@@ -82,6 +82,8 @@ int Scene::SelectionCheck(glm::vec3 ray)
 			}*/
 		}
 	}
+	if (minDistBody != -1)
+		m_rayLength = minDist;
 	return minDistBody;
 }
 
@@ -97,14 +99,6 @@ void Scene::MarkBody(int instanceID)
 	m_selectedInstance = instanceID;
 }
 
-void Scene::TranslateSelection(glm::vec3 ray) {
-	Instance inst = m_cube.GetInstances()[m_selectedInstance];
-	glm::vec3 camToBody = glm::vec3(inst.translation) - m_cam.m_camPos;
-	float dp = glm::dot(camToBody, ray);
-	glm::vec3 projectedBodyPosition = m_cam.m_camPos + ray * dp;
-	GetCube()->GetInstance(m_selectedInstance).translation = projectedBodyPosition;
-}
-
 std::vector<int> Scene::SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h)
 {
 	int prevID = -1;
@@ -115,52 +109,64 @@ std::vector<int> Scene::SelectBody(glm::mat4 projection, glm::mat4 view, int w, 
 		glm::mat4 fixedProj = projection;
 		fixedProj[1][1] *= -1;
 		glm::vec3 ray = RayCasting(fixedProj, view, w, h);
-		if (ImGui::IsKeyDown(ImGuiKey_T)) {
-			if (m_selectedInstance != -1) {
-				TranslateSelection(ray);
-				prevID = m_selectedInstance;
-				currID = -2;
-			}
+		int instanceID = SelectionCheck(ray);
+		/* Add line:
+		- The line geometry is pointing at z=1. We can imagine that ray is pointing at 0,0,0.
+		- To set the position of the new line (instance) is as strightforward as using the camPos and the ray coord
+		- To rotate the new line (instance) we should play with euler angles that we use to rotate things in 3d spaces,
+			so we use the Xrotation for the "vertical rotation" and Yrotation for the "horizontal rotation"
+			(you can check this by selecting an instance on the editor and changing its orientation using the rotation imgui widgets).
+			You can imagine that the "vertical rotation" corresponds with the ray.Y  and the "horizontal rotation" with the ray.XZ axis.
+			If that is the case, you are wrong with the second supposition. If we could cast every ray from our position we would obtain
+			an sphere of projected rays, so we can obtain the "horizontal rotation" only with the opposite coord where the original
+			geometry is pointing at (in this case, x because z=1)
+		*/
+		if (m_drawRays) {
+			Instance rayLine = { {1.0,1.0,1.0}, m_cam.m_camPos, m_cam.m_camPos + ray * glm::vec3(5.0), {0.0,0.0,0.0} };
+			m_line.PushBackElement(rayLine, -1, -1);
 		}
-		else {
-			int instanceID = SelectionCheck(ray);
-			/* Add line:
-			- The line geometry is pointing at z=1. We can imagine that ray is pointing at 0,0,0.
-			- To set the position of the new line (instance) is as strightforward as using the camPos and the ray coord
-			- To rotate the new line (instance) we should play with euler angles that we use to rotate things in 3d spaces,
-			  so we use the Xrotation for the "vertical rotation" and Yrotation for the "horizontal rotation"
-			  (you can check this by selecting an instance on the editor and changing its orientation using the rotation imgui widgets).
-			  You can imagine that the "vertical rotation" corresponds with the ray.Y  and the "horizontal rotation" with the ray.XZ axis.
-			  If that is the case, you are wrong with the second supposition. If we could cast every ray from our position we would obtain
-			  an sphere of projected rays, so we can obtain the "horizontal rotation" only with the opposite coord where the original
-			  geometry is pointing at (in this case, x because z=1)
-			*/
-			if (m_drawRays) {
-				Instance rayLine = { {1.0,1.0,1.0}, m_cam.m_camPos, m_cam.m_camPos + ray * glm::vec3(5.0), {0.0,0.0,0.0} };
-				m_line.PushBackElement(rayLine, -1, -1);
-			}
-			/*
-			glm::vec3 linePos = m_cam.m_camPos + ray * glm::vec3(5.0);
-			glm::vec3 ogLine = { 0.0, 0.0, 1.0 };
-			glm::vec3 axisRot = glm::normalize(glm::cross(ray, ogLine));
-			float axisAng = acos(glm::dot(ray, ogLine));
-			glm::vec3 lineAngs = ToEulerAngles(axisRot, axisAng);
-			//std::cout << "\nAngs: " << lineAngs.x << "," << lineAngs.y << "," << lineAngs.z << "\n";
-			Instance newLine = { {1.0,1.0,1.0}, linePos, glm::vec3(5.0,5.0,5.0), (ray.z / abs(ray.z))  lineAngs};
-			m_line.PushBackInstances(newLine);
-			*/
+		/*
+		glm::vec3 linePos = m_cam.m_camPos + ray * glm::vec3(5.0);
+		glm::vec3 ogLine = { 0.0, 0.0, 1.0 };
+		glm::vec3 axisRot = glm::normalize(glm::cross(ray, ogLine));
+		float axisAng = acos(glm::dot(ray, ogLine));
+		glm::vec3 lineAngs = ToEulerAngles(axisRot, axisAng);
+		//std::cout << "\nAngs: " << lineAngs.x << "," << lineAngs.y << "," << lineAngs.z << "\n";
+		Instance newLine = { {1.0,1.0,1.0}, linePos, glm::vec3(5.0,5.0,5.0), (ray.z / abs(ray.z))  lineAngs};
+		m_line.PushBackInstances(newLine);
+		*/
 
-			// If instanceID != m_selectedInstance
-			// then we need to change something
-			if (instanceID != m_selectedInstance) {
-				prevID = m_selectedInstance;
-				currID = instanceID;
-				MarkBody(instanceID);
-			}
+		// If instanceID != m_selectedInstance
+		// then we need to change something
+		if (instanceID != m_selectedInstance) {
+			prevID = m_selectedInstance;
+			currID = instanceID;
+			MarkBody(instanceID);
 		}
 	}
 
 	return { prevID, currID };
+}
+
+
+
+void Scene::TranslateSelection(glm::vec3 ray) {
+	Instance inst = m_cube.GetInstances()[m_selectedInstance];
+	glm::vec3 camToBody = glm::vec3(inst.translation) - m_cam.m_camPos;
+	glm::vec3 projectedBodyPosition = m_cam.m_camPos + ray * m_rayLength;
+	GetCube()->GetInstance(m_selectedInstance).translation = projectedBodyPosition;
+}
+
+bool Scene::MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h, float rayLength) {
+	m_rayLength = rayLength;
+	glm::mat4 fixedProj = projection;
+	fixedProj[1][1] *= -1;
+	glm::vec3 ray = RayCasting(fixedProj, view, w, h);
+	if (ImGui::IsKeyDown(ImGuiKey_T) && m_selectedInstance != -1) {
+		TranslateSelection(ray);
+		return true;
+	}
+	return false;
 }
 
 /*
@@ -247,14 +253,24 @@ void Scene::PushBackLine(Instance lineInst, int p1, int p2) {
 }
 
 void Scene::ClearLine() {
+	for (int i = 0; i < *m_cube.GetNumInstances(); i++)
+		m_cube.ClearConns(i);
 	m_line.ClearElements();
 }
 
 void Scene::AddConnection(int c1, int c2) {
-	Instance cube1 = m_cube.GetInstance(c1);
-	Instance cube2 = m_cube.GetInstance(c2);
-	glm::vec3 p1 = cube1.translation;
-	glm::vec3 p2 = cube2.translation;
+	Instance cube1 = {}, cube2 = {};
+	glm::vec3 p1 = { 0.0f, 0.0f, -0.5f }, p2 = { 0.0f, 0.0f, 0.5f };
+
+	if (c1 != -1) {
+		cube1 = m_cube.GetInstance(c1);
+		p1 = cube1.translation;
+	}
+	if (c2 != -1) {
+		cube2 = m_cube.GetInstance(c2);
+		p2 = cube2.translation;
+	}
+	
 	Instance newLine = { {1.0,1.0,1.0}, p1, p2, {0.0,0.0,0.0} };
 	m_line.PushBackElement(newLine, c1, c2);
 	
@@ -361,4 +377,14 @@ void Scene::EraseConnection(int cubeID) {
 		}
 	}
 	*/
+}
+
+void Scene::EraseConnectionLine(int lineID) {
+	int p1 = GetLine()->GetP1(lineID);
+	if (p1 != -1)
+		GetCube()->Unattach(p1, lineID);
+	int p2 = GetLine()->GetP2(lineID);
+	if (p2 != -1)
+		GetCube()->Unattach(p2, lineID);
+	GetLine()->EraseElement(lineID);
 }

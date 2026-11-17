@@ -69,15 +69,17 @@ void Cube::Attach(int c, int l) {
 }
 
 void Cube::Unattach(int c, int l) {
-	if (conns[c].size() >= 0) {
-		for (int i = 0; i < conns[c].size(); i++) {
-			if (conns[c][i] == l)
-				conns[c].erase(conns[c].begin() + i);
+	if (c != -1) {
+		if (conns[c].size() >= 0) {
+			for (int i = 0; i < conns[c].size(); i++) {
+				if (conns[c][i] == l)
+					conns[c].erase(conns[c].begin() + i);
+			}
 		}
+		else
+			conns[c][0] = -1;
+		GetActionLog()->PushLog({ AC_Unattach, c, l });
 	}
-	else
-		conns[c][0] = -1;
-	GetActionLog()->PushLog({ AC_Unattach, c, l });
 }
 
 

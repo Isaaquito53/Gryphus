@@ -19,9 +19,12 @@ public:
 	Camera* GetCam() { return &m_cam; }					// Pointer -> ImGui param
 	int GetSelectedInstance() { return m_selectedInstance; }
 	bool* GetDrawRays() { return &m_drawRays; }
+	float GetRayLength() { return m_rayLength; }
 
 	// Setters
 	void SetSelectedInstance(int id) { m_selectedInstance = id; }
+	void SetRayLength(float l) { m_rayLength = l; }
+
 
 	// --- Instance Selection ---
 	// Returns the 3d world coord where user clicked at (from view/cam perspective)
@@ -34,8 +37,12 @@ public:
 	// If translateSlection is enabled, returns the current InstanceID and -2, 
 	// a code to indicate a change in the translation of the selected cube.
 	std::vector<int> SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h);
+	// Changes rayLength using mousewheel
 	// Translates the selected cube to the projected position
 	void TranslateSelection(glm::vec3 ray);
+	// Moves a selected body if key_T is down
+	bool MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h, float rayLength);
+	
 
 	//InstanceParams ShowSelectedMenu();
 
@@ -55,8 +62,10 @@ public:
 	void AddConnection(int c1, int c2);
 	// Called when any point of a connection has changed
 	void UpdateConnection(int cubeID);
-	// Deletes the last cube and all its connections if needed
+	// Deletes a cube and all its connections if needed
 	void EraseConnection(int cubeID);
+	// Deletes a line and unattaches every existing cube related with this line
+	void EraseConnectionLine(int lineID);
 
 private:
 	Cube m_cube;
@@ -65,4 +74,5 @@ private:
 	float m_selectionDist = 100.0;
 	int m_selectedInstance = -1;
 	bool m_drawRays = false;
+	float m_rayLength = 5.0;
 };

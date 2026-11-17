@@ -395,30 +395,35 @@ namespace Engine {
 		m_scene->GetCam()->UpdateCam(time);
 	}
 
+	void SceneTranslator::updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
+		selectInstance(device, ubo, w, h);
+		moveSelectedInstance(device, ubo, w, h, rayLength);
+	}
+
 	void SceneTranslator::selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h) {
 		std::vector<int> instanceID = m_scene->SelectBody(ubo.proj, ubo.view, w, h);
-		// Selected cube translation
-		if (instanceID[1] == -2) {
-			m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], TRANSLATION);
-			m_scene->UpdateConnection(instanceID[0]);
-			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
-		}
-		else {
-			// Selection
-			if (instanceID[0] != -1)
-				m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], COLOR);
-			if (instanceID[1] != -1)
-				m_cubeBuffs->updateInstanceBuffer(device, instanceID[1], COLOR);
-		}
+		
+		if (instanceID[0] != -1)
+			m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], COLOR);
+		if (instanceID[1] != -1)
+			m_cubeBuffs->updateInstanceBuffer(device, instanceID[1], COLOR);
 
 		m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 	}
 
+	void SceneTranslator::moveSelectedInstance(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
+		bool moving = m_scene->MoveSelectedBody(ubo.proj, ubo.view, w, h, rayLength);
+		if (moving) {
+			m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelectedInstance(), TRANSLATION);
+			m_scene->UpdateConnection(m_scene->GetSelectedInstance());
+			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+		}
+	}
 
-	void SceneTranslator::showInstanceMenu(VkDevice device, unsigned int cmdBufferIndex) {
+	void SceneTranslator::showCubeMenu(VkDevice device, unsigned int cmdBufferIndex) {
 		int selectedID = m_scene->GetSelectedInstance();
 		if (selectedID != -1) {
-			ImGui::Begin("Instance Editor");
+			ImGui::Begin("Cube Instance Editor");
 			// Show sliders,text,... to update values of the selected instance
 
 			ImGui::Text("Instance ID: %d", selectedID);
@@ -455,18 +460,23 @@ namespace Engine {
 				ImGui::TreePop();
 			}
 			if (ImGui::TreeNode("Connections")) {
-				ImGui::SliderInt("Connect to", &m_connectTo, 0, *m_scene->GetCube()->GetNumInstances());
+				if (m_connectTo >= *m_scene->GetCube()->GetNumInstances())
+					m_connectTo = -1;
+				ImGui::SliderInt("Connect to", &m_connectTo, -1, *m_scene->GetCube()->GetNumInstances()-1);
 
-				if (ImGui::Button("Connect") && m_connectTo != -1) {
+				if (ImGui::Button("Connect")) {
 					// Connect the selected cube and the other cube to a new line
 					m_scene->GetCube()->Attach(selectedID, m_scene->GetLine()->GetInstances().size());
-					m_scene->GetCube()->Attach(m_connectTo, m_scene->GetLine()->GetInstances().size());
+					if (m_connectTo != -1)
+						m_scene->GetCube()->Attach(m_connectTo, m_scene->GetLine()->GetInstances().size());
 					// Add connection (linking these cubes to a new line)
 					m_scene->AddConnection(selectedID, m_connectTo);
 					// Update the entire buffer for lines and cubes
 					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 					m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
 				}
+
+				ImGui::Separator();
 
 				if (ImGui::Button("Random Connection")) {
 					// Create new node (cube)
@@ -484,6 +494,17 @@ namespace Engine {
 					m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
 				}
 
+				ImGui::Separator();
+
+				if (m_lineSelected >= m_scene->GetCube()->GetConns(selectedID).size())
+					m_lineSelected = -1;
+				ImGui::SliderInt("Selected line", &m_lineSelected, 0, m_scene->GetCube()->GetConns(selectedID).size() - 1);
+
+				ImGui::Checkbox("Show Selected Line", &m_showLineMenu);
+
+				if (m_showLineMenu && m_lineSelected != -1)
+					showLineMenu(device, m_scene->GetCube()->GetConns(selectedID)[m_lineSelected]);
+
 				ImGui::TreePop();
 			}
 
@@ -494,6 +515,16 @@ namespace Engine {
 				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
 			}
 			// TODO: Add options to erase this cube and to set a connection to a given cube.
+			ImGui::End();
+		}
+	}
+
+	void SceneTranslator::showLineMenu(VkDevice device, int lineID) {
+		if (lineID != -1 && lineID < *m_scene->GetLine()->GetNumInstances()) {
+			ImGui::Begin("Line Instance Editor");
+
+			ImGui::Text("Line %d", lineID);
+
 			ImGui::End();
 		}
 	}

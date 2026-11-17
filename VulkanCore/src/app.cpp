@@ -14,9 +14,22 @@ namespace Engine {
 	// Create global variables to control the frag shader
 	float engine_time = glfwGetTime();
 	double xpos = 0., ypos = 0.;
+	float rayLength = 5.0;
+
+	// Function to detect mousewheel & update rayLenght value cuz ImGui decided not to detect io.MouseWheel \0/ 
+	// The global parameter "rayLength" is passed to the Scene through enginePipeline.SceneTranslator,		 |
+	// then	the scene parameter "m_rayLength" is updated with the global parameter.						    / \ 
+	void ChangeRayLenght(GLFWwindow* window, double xoffset, double yoffset) {
+		rayLength += (float)yoffset;
+		if (rayLength < 1.0f)
+			rayLength = 1.0f;
+		if (rayLength > 45.0f)
+			rayLength = 45.0f;
+	}
 
 	void App::run()
 	{
+		glfwSetScrollCallback(engineWindow.GetWindow(), ChangeRayLenght);
 		initImgui();
 		ImGui::SetNextWindowSize(ImVec2(300, 300));
 
@@ -131,7 +144,7 @@ namespace Engine {
 		//std::cout << time << std::endl;
 		enginePipeline.updateUniformBuffer(crrntFrame, engineInstance.GetEngineSwapchain().GetExtent(), engine_time, xpos, ypos);
 		enginePipeline.GetSceneTranslator().updateCam(engine_time);
-		enginePipeline.GetSceneTranslator().selectInstance(engineInstance.GetEngineDevice().GetDevice(), enginePipeline.GetUBO(), WIDTH, HEIGHT);
+		enginePipeline.GetSceneTranslator().updateThroughInputs(engineInstance.GetEngineDevice().GetDevice(), enginePipeline.GetUBO(), WIDTH, HEIGHT, rayLength);
 		enginePipeline.recordCommandBuffer(crrntFrame, imageIndex, engineInstance.GetEngineSwapchain().GetExtent(), crrntFrame, engineInstance.GetEngineDevice().GetDevice(), engine_time);
 
 		vkResetFences(engineInstance.GetEngineDevice().GetDevice(), 1, enginePipeline.GetFence(crrntFrame));

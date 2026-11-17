@@ -1058,7 +1058,7 @@ namespace Engine {
 		m_sceneTranslator.showImGuiOptions(device, cmdBufferIndex, engine_time);
 		m_sceneTranslator.showImGuiLog();
 		m_sceneTranslator.showImGuiConnections();
-		m_sceneTranslator.showInstanceMenu(device, cmdBufferIndex);
+		m_sceneTranslator.showCubeMenu(device, cmdBufferIndex);
 		ImGui::Render();
 		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commandBuffers[cmdBufferIndex], 0);
 

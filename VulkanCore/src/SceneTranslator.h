@@ -73,8 +73,12 @@ namespace Engine {
 
 		void updateCam(float time);
 
+		// Calls any function related with scene input changes (keys+mouse interaction)
+		void updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
 		void selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h);
-		void showInstanceMenu(VkDevice device, unsigned int cmdBufferIndex);
+		void moveSelectedInstance(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
+		void showCubeMenu(VkDevice device, unsigned int cmdBufferIndex);
+		void showLineMenu(VkDevice device, int lineID);
 
 	private:
 		void Tree(VkDevice device, int maxDepth);
@@ -97,5 +101,7 @@ namespace Engine {
 		bool m_cubeLog = true;
 		bool m_lineLog = true;
 		int m_connectTo = -1;
+		int m_lineSelected = -1;
+		bool m_showLineMenu = false;
 	};
 }
