@@ -4,6 +4,11 @@
 #include <memory>
 #include "ActionLog.h"
 
+enum GeometryType
+{
+	GT_NA = -1, GT_CUBE = 0, GT_LINE = 1, GT_BEZIER = 2
+};
+
 // Parent Geometry Class
 class Geometry
 {
@@ -117,4 +122,36 @@ private:
 	std::vector<int> p1s;
 	// A list of Cube instances. For each id returns its p2
 	std::vector<int> p2s;
+};
+
+class Bezier : public Geometry 
+{
+public:
+	Bezier();
+	~Bezier() {};
+
+	// Returns the control points of a bezier curve
+	std::vector<glm::vec3> GetControlPoints(int id) { return m_controlPoints[id]; }
+	// Returns the centroid of a bezier curve
+	glm::vec3 GetCentroid(int id);
+	// Return num of bezier curves (is not the same as numInstances, because one bezier curve can be formed from more than one line)
+	int GetNumCurves() { return m_numCurves; }
+
+
+	// Used to get the start/end of a line used to draw a bezier curve.
+	glm::vec3 CalculateSegmentPoints(float t, std::vector<glm::vec3> controlPoints);
+	// Creates a new bezier curve with controlPoints and lod. Obviously, it also creates the needed lines to draw this curve.
+	void PushBackElement(std::vector<glm::vec3> controlPoints, int lod);
+
+private:
+	// One vector of control points for each bezier curve
+	std::vector<std::vector<glm::vec3>> m_controlPoints;
+	// One lod (level of detail) for each bezier curve
+	std::vector<int> m_lod;
+	// One vector of starter line ID for each bezier curve.
+	// Each bezier curve has m_lod-1 consecutive lines inside instanceBuffer and m_firstLineID is used to keep track of the ID of the first line, thus we have access to the rest of the lines.
+	std::vector<int> m_firstLineID;
+	// Number of bezier curves (remember that 1 inst of Bezier is not the same as an entire Bezier curve, 
+	// one Bezier curve can contain more than one line)
+	int m_numCurves = 0;
 };

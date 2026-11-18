@@ -1035,12 +1035,12 @@ namespace Engine {
 
 		vkCmdDrawIndexed(commandBuffers[cmdBufferIndex], static_cast<uint32_t>(m_sceneTranslator.GetScene()->GetCube()->GetIndices().size()), m_sceneTranslator.GetScene()->GetCube()->GetInstances().size(), 0, 0, 0);
 
-		// >>> Lines
+		// >>> Lines & Bezier
 		vkCmdSetLineWidth(commandBuffers[cmdBufferIndex], 5.0);
 
 		vkCmdBindPipeline(commandBuffers[cmdBufferIndex], VK_PIPELINE_BIND_POINT_GRAPHICS, linePipeline);
 
-		// Draw
+		// Draw Lines
 		VkBuffer lineVertexBuffers[] = { m_sceneTranslator.GetLineBuffs()->GetVertexBuffer(), m_sceneTranslator.GetLineBuffs()->GetInstanceBuffer() };
 		VkDeviceSize lineOffsets[] = { 0, 0 };
 		vkCmdBindVertexBuffers(commandBuffers[cmdBufferIndex], 0, 2, lineVertexBuffers, lineOffsets);
@@ -1051,6 +1051,17 @@ namespace Engine {
 
 		vkCmdDrawIndexed(commandBuffers[cmdBufferIndex], static_cast<uint32_t>(m_sceneTranslator.GetScene()->GetLine()->GetIndices().size()), m_sceneTranslator.GetScene()->GetLine()->GetInstances().size(), 0, 0, 0);
 
+		// Draw Bezier
+		VkBuffer bezierVertexBuffers[] = { m_sceneTranslator.GetBezierBuffs()->GetVertexBuffer(), m_sceneTranslator.GetBezierBuffs()->GetInstanceBuffer() };
+		VkDeviceSize bezierOffsets[] = { 0, 0 };
+		vkCmdBindVertexBuffers(commandBuffers[cmdBufferIndex], 0, 2, bezierVertexBuffers, bezierOffsets);
+
+		vkCmdBindIndexBuffer(commandBuffers[cmdBufferIndex], m_sceneTranslator.GetBezierBuffs()->GetIndexBuffer(), 0, VK_INDEX_TYPE_UINT32);
+
+		vkCmdBindDescriptorSets(commandBuffers[cmdBufferIndex], VK_PIPELINE_BIND_POINT_GRAPHICS, linePipelineLayout, 0, 1, &descriptorSets[crrntFrame], 0, nullptr);
+
+		vkCmdDrawIndexed(commandBuffers[cmdBufferIndex], static_cast<uint32_t>(m_sceneTranslator.GetScene()->GetBezier()->GetIndices().size()), m_sceneTranslator.GetScene()->GetBezier()->GetInstances().size(), 0, 0, 0);
+
 		// Draw ImGui
 		ImGui_ImplVulkan_NewFrame();
 		ImGui_ImplGlfw_NewFrame();
@@ -1059,6 +1070,7 @@ namespace Engine {
 		m_sceneTranslator.showImGuiLog();
 		m_sceneTranslator.showImGuiConnections();
 		m_sceneTranslator.showCubeMenu(device, cmdBufferIndex);
+		m_sceneTranslator.showBezierMenu(device);
 		ImGui::Render();
 		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commandBuffers[cmdBufferIndex], 0);
 

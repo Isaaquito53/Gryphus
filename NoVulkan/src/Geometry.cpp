@@ -112,3 +112,54 @@ void Line::ClearElements() {
 	p1s.clear();
 	p2s.clear();
 }
+
+Bezier::Bezier() {
+	SetVertices({
+			{{0.0f, 0.0f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+			{{0.0f, 0.0f, 0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}}
+		});
+	PushBackElement({ glm::vec3(0.0f, 0.0f, -0.5f), glm::vec3(1.0f, 0.0f, -0.2f), glm::vec3(0.0f, 0.0f, 0.5f) }, 15);
+	SetIndices({
+			0, 1
+		});
+}
+
+glm::vec3 Bezier::GetCentroid(int id) {
+	glm::vec3 c = glm::vec3(0.0);
+	float n = m_controlPoints[id].size();
+	for (int i = 0; i < int(n); i++)
+		c += m_controlPoints[id][i];
+	return c / n;
+}
+
+glm::vec3 Bezier::CalculateSegmentPoints(float t, std::vector<glm::vec3> controlPoints) {
+	glm::vec3 p = glm::vec3(0.0);
+	int n = controlPoints.size()-1;
+	for (int i = 0; i <= n; i++)
+		p += controlPoints[i] * float(pow(1 - t, n - i)) * float(pow(t, i));
+	return p;
+}
+
+void Bezier::PushBackElement(std::vector<glm::vec3> controlPoints, int lod) {
+	m_controlPoints.push_back(controlPoints);
+	m_lod.push_back(lod);
+
+	// Get segment points (start/end of every segment used to draw the bezier curve with lod)
+	float step = 1.0 / lod;
+	float t;
+	std::vector<glm::vec3> segmentPoints;
+	for (int i = 0; i <= lod; i++) {
+		t = step * i;
+		segmentPoints.push_back(CalculateSegmentPoints(t, controlPoints));
+	}
+
+	// Keep track of the first line ID
+	m_firstLineID.push_back(*GetNumInstances());
+
+	// Create lines
+	for (int l = 0; l < lod; l++) {
+		Instance line = { { 1.0, 1.0, 1.0 }, segmentPoints[l], segmentPoints[l+1], {0.0f, 0.0f, 0.0f}};
+		PushBackInstances(line);
+	}
+	m_numCurves++;
+}

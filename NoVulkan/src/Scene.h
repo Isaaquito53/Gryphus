@@ -16,30 +16,30 @@ public:
 	// Getters
 	Cube* GetCube() { return &m_cube; }
 	Line* GetLine() { return &m_line; }
+	Bezier* GetBezier() { return &m_bezier; }
 	Camera* GetCam() { return &m_cam; }					// Pointer -> ImGui param
-	int GetSelectedInstance() { return m_selectedInstance; }
+	std::vector<int> GetSelection() { return m_selection; }
 	bool* GetDrawRays() { return &m_drawRays; }
 	float GetRayLength() { return m_rayLength; }
 
 	// Setters
-	void SetSelectedInstance(int id) { m_selectedInstance = id; }
+	void SetSelection(std::vector<int> selection) { m_selection = selection; }
 	void SetRayLength(float l) { m_rayLength = l; }
 
 
 	// --- Instance Selection ---
 	// Returns the 3d world coord where user clicked at (from view/cam perspective)
 	glm::vec3 RayCasting(glm::mat4 projection, glm::mat4 view, int w, int h);
-	// Checks if any body/instance has been selected (this function was done for sphere selection, not cube selection)
-	int SelectionCheck(glm::vec3 ray);
+	// Checks if any body/instance has been selected (this function was done for sphere selection, not cube selection).
+	// Returns the ID of the selected instance & the type of geometry {id, geomType}
+	std::vector<int> SelectionCheck(glm::vec3 ray);
 	// Makes the corresponding changes to a body/instance when it is selected
-	void MarkBody(int instanceID);
-	// Returns the previous&current InstanceID to change its color from gpu.
-	// If translateSlection is enabled, returns the current InstanceID and -2, 
-	// a code to indicate a change in the translation of the selected cube.
+	void MarkBody(std::vector<int> selection);
+	// Returns the (prevID, prevGeomType) & (currID, currGeomType) to change its color from gpu.
 	std::vector<int> SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h);
 	// Changes rayLength using mousewheel
 	// Translates the selected cube to the projected position
-	void TranslateSelection(glm::vec3 ray);
+	void TranslateCube(glm::vec3 ray);
 	// Moves a selected body if key_T is down
 	bool MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h, float rayLength);
 	
@@ -70,9 +70,10 @@ public:
 private:
 	Cube m_cube;
 	Line m_line;
+	Bezier m_bezier;
 	Camera m_cam;
 	float m_selectionDist = 100.0;
-	int m_selectedInstance = -1;
+	std::vector<int> m_selection = { -1, GT_NA };
 	bool m_drawRays = false;
 	float m_rayLength = 5.0;
 };

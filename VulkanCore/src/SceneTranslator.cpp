@@ -130,6 +130,8 @@ namespace Engine {
 		m_cubeBuffs->LinkGeometry(m_scene->GetCube());
 		if (m_lineBuffs == nullptr) m_lineBuffs = new GeometryBuffers();
 		m_lineBuffs->LinkGeometry(m_scene->GetLine());
+		if (m_bezierBuffs == nullptr) m_bezierBuffs = new GeometryBuffers();
+		m_bezierBuffs->LinkGeometry(m_scene->GetBezier());
 	}
 
 	void SceneTranslator::Setup(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue) {
@@ -141,6 +143,10 @@ namespace Engine {
 		m_lineBuffs->createVertexBuffer(device, commandPool, physicalDevice, graphicsQueue);
 		m_lineBuffs->createInstanceBuffer(device, commandPool, physicalDevice, graphicsQueue);
 		m_lineBuffs->createIndexBuffer(device, commandPool, physicalDevice, graphicsQueue);
+		// Bezier
+		m_bezierBuffs->createVertexBuffer(device, commandPool, physicalDevice, graphicsQueue);
+		m_bezierBuffs->createInstanceBuffer(device, commandPool, physicalDevice, graphicsQueue);
+		m_bezierBuffs->createIndexBuffer(device, commandPool, physicalDevice, graphicsQueue);
 	}
 
 	void SceneTranslator::showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time)
@@ -150,8 +156,8 @@ namespace Engine {
 		if (ImGui::TreeNode("Cube Instances")) {
 			if (ImGui::Button("- Instance")) {
 				if (*m_scene->GetCube()->GetNumInstances() > 0) {
-					if (m_scene->GetSelectedInstance() == *m_scene->GetCube()->GetNumInstances() - 1)
-						m_scene->SetSelectedInstance(-1);
+					if (m_scene->GetSelection()[0] == *m_scene->GetCube()->GetNumInstances() - 1 && m_scene->GetSelection()[1] == GT_CUBE)
+						m_scene->SetSelection({ -1, GT_NA });
 					m_scene->EraseConnection(*m_scene->GetCube()->GetNumInstances() - 1);
 				}
 			}
@@ -222,8 +228,8 @@ namespace Engine {
 		ImGui::Separator();
 		ImGui::Text("Total instances: %d", m_scene->GetCube()->GetInstances().size() + m_scene->GetLine()->GetInstances().size());
 		if (ImGui::Button("Clear Instances")) {
-			if (m_scene->GetSelectedInstance() != -1)
-				m_scene->SetSelectedInstance(-1);
+			if (m_scene->GetSelection()[0] != -1)
+				m_scene->SetSelection({ -1, GT_NA });
 			m_scene->ClearCube();
 			m_scene->ClearLine();
 		}
@@ -397,32 +403,38 @@ namespace Engine {
 
 	void SceneTranslator::updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
 		selectInstance(device, ubo, w, h);
-		moveSelectedInstance(device, ubo, w, h, rayLength);
+		moveSelectedCube(device, ubo, w, h, rayLength);
 	}
 
 	void SceneTranslator::selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h) {
-		std::vector<int> instanceID = m_scene->SelectBody(ubo.proj, ubo.view, w, h);
+		std::vector<int> selection = m_scene->SelectBody(ubo.proj, ubo.view, w, h);
 		
-		if (instanceID[0] != -1)
-			m_cubeBuffs->updateInstanceBuffer(device, instanceID[0], COLOR);
-		if (instanceID[1] != -1)
-			m_cubeBuffs->updateInstanceBuffer(device, instanceID[1], COLOR);
+		// Update prev selected instance color if it is a cube
+		if (selection[0] != -1 && selection[1] == GT_CUBE)
+			m_cubeBuffs->updateInstanceBuffer(device, selection[0], COLOR);
+		// Update curr selected instance color if it is a cube
+		if (selection[2] != -1 && selection[3] == GT_CUBE)
+			m_cubeBuffs->updateInstanceBuffer(device, selection[2], COLOR);
 
-		m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+		// Update line buffer if drawRays is enabled
+		if (m_scene->GetDrawRays())
+			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 	}
 
-	void SceneTranslator::moveSelectedInstance(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
+	void SceneTranslator::moveSelectedCube(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
 		bool moving = m_scene->MoveSelectedBody(ubo.proj, ubo.view, w, h, rayLength);
-		if (moving) {
-			m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelectedInstance(), TRANSLATION);
-			m_scene->UpdateConnection(m_scene->GetSelectedInstance());
+		if (moving && m_scene->GetSelection()[1] == GT_CUBE) {
+			m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
+			m_scene->UpdateConnection(m_scene->GetSelection()[0]);
 			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 		}
 	}
 
 	void SceneTranslator::showCubeMenu(VkDevice device, unsigned int cmdBufferIndex) {
-		int selectedID = m_scene->GetSelectedInstance();
-		if (selectedID != -1) {
+		std::vector<int> selection = m_scene->GetSelection();
+		int selectedID = selection[0];
+		int geomType = selection[1];
+		if (selectedID != -1 && geomType == GT_CUBE) {
 			ImGui::Begin("Cube Instance Editor");
 			// Show sliders,text,... to update values of the selected instance
 
@@ -437,7 +449,7 @@ namespace Engine {
 				// - Update any connection (line) attached to this cube.
 				// - Update all teh lines in the vkBuffer.
 				if (translation != m_scene->GetCube()->GetInstance(selectedID).translation) {
-					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelectedInstance(), TRANSLATION);
+					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
 					m_scene->UpdateConnection(selectedID);
 					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 				}
@@ -448,7 +460,7 @@ namespace Engine {
 				// If Scale changes:
 				// - Update the selected cube in the vkBuffer (only scale).
 				if (scale != m_scene->GetCube()->GetInstance(selectedID).scale)
-					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelectedInstance(), SCALE);
+					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], SCALE);
 
 				// Rotation:
 				glm::vec3 rotation = m_scene->GetCube()->GetInstance(selectedID).rotation;
@@ -456,7 +468,7 @@ namespace Engine {
 				// If Rotation changes:
 				// - Update the selected cube in the vkBuffer (only rotation).
 				if (rotation != m_scene->GetCube()->GetInstance(selectedID).rotation)
-					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelectedInstance(), ROTATION);
+					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], ROTATION);
 				ImGui::TreePop();
 			}
 			if (ImGui::TreeNode("Connections")) {
@@ -509,7 +521,7 @@ namespace Engine {
 			}
 
 			if (ImGui::Button("Erase this instance")) {
-				m_scene->SetSelectedInstance(-1);
+				m_scene->SetSelection({ -1, GT_NA });
 				m_scene->EraseConnection(selectedID);
 				m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
@@ -524,6 +536,19 @@ namespace Engine {
 			ImGui::Begin("Line Instance Editor");
 
 			ImGui::Text("Line %d", lineID);
+
+			ImGui::End();
+		}
+	}
+
+	void SceneTranslator::showBezierMenu(VkDevice device) {
+		std::vector<int> selection = m_scene->GetSelection();
+		int selectedID = selection[0];
+		int geomType = selection[1];
+		if (selectedID != -1 && geomType == GT_BEZIER) {
+			ImGui::Begin("Bezier Instance Editor");
+
+			ImGui::Text("Bezier %d", selectedID);
 
 			ImGui::End();
 		}

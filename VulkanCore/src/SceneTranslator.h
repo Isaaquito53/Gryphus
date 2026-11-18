@@ -60,12 +60,13 @@ namespace Engine {
 		Scene* GetScene() { return m_scene; }
 		GeometryBuffers* GetCubeBuffs() { return m_cubeBuffs; }
 		GeometryBuffers* GetLineBuffs() { return m_lineBuffs; }
+		GeometryBuffers* GetBezierBuffs() { return m_bezierBuffs; }
 
 		// Setup Everything (creates the needed buffers)
 		void Setup(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
 
 		// Destroyer
-		void Destroy(VkDevice device) { m_cubeBuffs->DestroyVkBuffers(device); m_lineBuffs->DestroyVkBuffers(device); }
+		void Destroy(VkDevice device) { m_cubeBuffs->DestroyVkBuffers(device); m_lineBuffs->DestroyVkBuffers(device); m_bezierBuffs->DestroyVkBuffers(device); }
 
 		void showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time);
 		void showImGuiLog();
@@ -76,9 +77,10 @@ namespace Engine {
 		// Calls any function related with scene input changes (keys+mouse interaction)
 		void updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
 		void selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h);
-		void moveSelectedInstance(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
+		void moveSelectedCube(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
 		void showCubeMenu(VkDevice device, unsigned int cmdBufferIndex);
 		void showLineMenu(VkDevice device, int lineID);
+		void showBezierMenu(VkDevice device);
 
 	private:
 		void Tree(VkDevice device, int maxDepth);
@@ -89,6 +91,7 @@ namespace Engine {
 		Scene* m_scene;
 		GeometryBuffers* m_cubeBuffs;
 		GeometryBuffers* m_lineBuffs;
+		GeometryBuffers* m_bezierBuffs;
 
 		// ImGui auxs
 

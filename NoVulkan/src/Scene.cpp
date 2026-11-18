@@ -25,21 +25,39 @@ glm::vec3 Scene::RayCasting(glm::mat4 projection, glm::mat4 view, int w, int h)
 	return ray_world;
 }
 
-int Scene::SelectionCheck(glm::vec3 ray)
+std::vector<int> Scene::SelectionCheck(glm::vec3 ray)
 {
 	float minDist = m_selectionDist, distBodyCam = 0.0f;
 	int minDistBody = -1;
+	GeometryType minGeomType = GT_NA;
 	// For each body (From 1 to N, because 0 is the skybox)
-	for (int i = 0; i < m_cube.GetInstances().size(); i++)
+	for (int i = 0; i < m_cube.GetInstances().size() + m_bezier.GetNumCurves(); i++)
 	{
-		Instance inst = m_cube.GetInstances()[i];
-		distBodyCam = glm::distance(glm::vec3(inst.translation), m_cam.m_camPos);
+		glm::vec3 instPos;
+		glm::vec3 instDims;
+		int id = i;
+		GeometryType geomType = GT_CUBE;
+
+		if (i >= m_cube.GetInstances().size()) {
+			geomType = GT_BEZIER;
+			id = i - m_cube.GetInstances().size();
+			instPos = m_bezier.GetCentroid(id);
+			instDims = glm::vec3(abs(instPos - m_bezier.GetControlPoints(id)[0]));
+		}
+		else if (i < m_cube.GetInstances().size()) {
+			Instance inst = m_cube.GetInstances()[id];
+			instPos = inst.translation;
+			instDims = inst.scale;
+		}
+		
+		
+		distBodyCam = glm::distance(instPos, m_cam.m_camPos);
 		if (distBodyCam < m_selectionDist)
 		{
 			// Create vector cam<->body
-			glm::vec3 camToBody = glm::vec3(inst.translation) - m_cam.m_camPos;
+			glm::vec3 camToBody = instPos - m_cam.m_camPos;
 			if (m_drawRays) {
-				Instance rayLine = { {1.0,1.0,0.0}, m_cam.m_camPos, glm::vec3(inst.translation), {0.0,0.0,0.0} };
+				Instance rayLine = { {1.0,1.0,0.0}, m_cam.m_camPos, instPos, {0.0,0.0,0.0} };
 				m_line.PushBackElement(rayLine, -1, -1);
 			}
 			// Ray<->camToBody Dot product
@@ -52,17 +70,18 @@ int Scene::SelectionCheck(glm::vec3 ray)
 			if (m_drawRays) {
 				Instance rayLine = { {0.0,1.0,1.0}, m_cam.m_camPos, projectedBodyPosition, {0.0,0.0,0.0} };
 				m_line.PushBackElement(rayLine, -1, -1);
-				Instance refLine = { {0.0,0.0,1.0}, inst.translation, projectedBodyPosition, {0.0,0.0,0.0} };
+				Instance refLine = { {0.0,0.0,1.0}, instPos, projectedBodyPosition, {0.0,0.0,0.0} };
 				m_line.PushBackElement(refLine, -1, -1);
 			}
 			// Compute the distance between the center of the body and its projection
-			float dist = glm::distance(inst.translation, projectedBodyPosition);
+			float dist = glm::distance(instPos, projectedBodyPosition);
 			// Check distance
 			// We also check orientation (if the body is where the cam is facing at) because we wouldn't want to select a body behind the cam.
 			// This happens because the ray is not a finite vector but a infinite stright line and the orientation matters. This orientation can be checked
 			// using the dotproduct because is signed (+: front, -: behind)
+			
 			if (distBodyCam < minDist && dp >= 0) {
-				if (projectedBodyPosition.x <= inst.translation.x + inst.scale.x && projectedBodyPosition.x >= inst.translation.x - inst.scale.x)
+				/*/if (projectedBodyPosition.x <= inst.translation.x + inst.scale.x && projectedBodyPosition.x >= inst.translation.x - inst.scale.x)
 				{
 					if (projectedBodyPosition.y <= inst.translation.y + inst.scale.y && projectedBodyPosition.y >= inst.translation.y - inst.scale.y)
 					{
@@ -73,43 +92,60 @@ int Scene::SelectionCheck(glm::vec3 ray)
 						}
 					}
 				}
-			}
-			/*
-			if (dist < (inst.scale.x + inst.scale.y + inst.scale.z) / 3 && distBodyCam < minDist)
-			{
-				minDist = distBodyCam;
-				minDistBody = i;
 			}*/
+			
+			
+				if (dist < (instDims.x + instDims.y + instDims.z) / 3 && distBodyCam < minDist)
+				{
+					minDist = distBodyCam;
+					minDistBody = id;
+					minGeomType = geomType;
+				}
+			}
 		}
 	}
 	if (minDistBody != -1)
 		m_rayLength = minDist;
-	return minDistBody;
+	return { minDistBody, minGeomType };
 }
 
 
-void Scene::MarkBody(int instanceID)
+void Scene::MarkBody(std::vector<int> selection)
 {
-	// If (valid current_instance) then select it
-	if (instanceID != -1)
-		m_cube.GetInstance(instanceID).color = glm::vec3(0.3);
-	// If (valid previous_instance) then  unselect it
-	if (m_selectedInstance != -1)
-		m_cube.GetInstance(m_selectedInstance).color = glm::vec3(1.0);
-	m_selectedInstance = instanceID;
+	if (selection[1] == GT_CUBE)
+		// If (valid current_instance) then select it
+		if (selection[0] != -1)
+			m_cube.GetInstance(selection[0]).color = glm::vec3(0.3);
+	if (m_selection[1] == GT_CUBE)
+		// If (valid previous_instance) then  unselect it
+		if (m_selection[0] != -1)
+			m_cube.GetInstance(m_selection[0]).color = glm::vec3(1.0);
+	/*
+	else if (selection[1] == GT_BEZIER) {
+		// If (valid current_instance) then select it
+		if (selection[0] != -1)
+			m_bezier.GetInstance(selection[0]).color = glm::vec3(0.3);
+		// If (valid previous_instance) then  unselect it
+		if (m_selectedInstance[0] != -1)
+			m_bezier.GetInstance(m_selectedInstance[0]).color = glm::vec3(1.0);
+	}*/
+	m_selection = selection;
+	
 }
 
 std::vector<int> Scene::SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h)
 {
 	int prevID = -1;
 	int currID = -1;
+	int prevType = GT_NA;
+	int currType = GT_NA;
 
 	if (ImGui::IsMouseReleased(1))
 	{
 		glm::mat4 fixedProj = projection;
 		fixedProj[1][1] *= -1;
 		glm::vec3 ray = RayCasting(fixedProj, view, w, h);
-		int instanceID = SelectionCheck(ray);
+		std::vector<int> selection = SelectionCheck(ray);
 		/* Add line:
 		- The line geometry is pointing at z=1. We can imagine that ray is pointing at 0,0,0.
 		- To set the position of the new line (instance) is as strightforward as using the camPos and the ray coord
@@ -138,23 +174,25 @@ std::vector<int> Scene::SelectBody(glm::mat4 projection, glm::mat4 view, int w, 
 
 		// If instanceID != m_selectedInstance
 		// then we need to change something
-		if (instanceID != m_selectedInstance) {
-			prevID = m_selectedInstance;
-			currID = instanceID;
-			MarkBody(instanceID);
+		if (selection[0] != m_selection[0] || selection[1] != m_selection[1]) {
+			prevID = m_selection[0];
+			prevType = m_selection[1];
+			currID = selection[0];
+			currType = selection[1];
+			MarkBody(selection);
 		}
 	}
 
-	return { prevID, currID };
+	return { prevID, prevType, currID, currType };
 }
 
 
 
-void Scene::TranslateSelection(glm::vec3 ray) {
-	Instance inst = m_cube.GetInstances()[m_selectedInstance];
+void Scene::TranslateCube(glm::vec3 ray) {
+	Instance inst = m_cube.GetInstances()[m_selection[0]];
 	glm::vec3 camToBody = glm::vec3(inst.translation) - m_cam.m_camPos;
 	glm::vec3 projectedBodyPosition = m_cam.m_camPos + ray * m_rayLength;
-	GetCube()->GetInstance(m_selectedInstance).translation = projectedBodyPosition;
+	GetCube()->GetInstance(m_selection[0]).translation = projectedBodyPosition;
 }
 
 bool Scene::MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h, float rayLength) {
@@ -162,8 +200,8 @@ bool Scene::MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h,
 	glm::mat4 fixedProj = projection;
 	fixedProj[1][1] *= -1;
 	glm::vec3 ray = RayCasting(fixedProj, view, w, h);
-	if (ImGui::IsKeyDown(ImGuiKey_T) && m_selectedInstance != -1) {
-		TranslateSelection(ray);
+	if (ImGui::IsKeyDown(ImGuiKey_T) && m_selection[0] != -1) {
+		TranslateCube(ray);
 		return true;
 	}
 	return false;
