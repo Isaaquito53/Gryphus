@@ -132,16 +132,29 @@ public:
 
 	// Returns the control points of a bezier curve
 	std::vector<glm::vec3> GetControlPoints(int id) { return m_controlPoints[id]; }
+
+	// Returns the lod of a bezier curve
+	int GetLod(int id) { return m_lod[id]; }
+
 	// Returns the centroid of a bezier curve
 	glm::vec3 GetCentroid(int id);
 	// Return num of bezier curves (is not the same as numInstances, because one bezier curve can be formed from more than one line)
 	int GetNumCurves() { return m_numCurves; }
 
-
 	// Used to get the start/end of a line used to draw a bezier curve.
 	glm::vec3 CalculateSegmentPoints(float t, std::vector<glm::vec3> controlPoints);
+	// Creates all the needed lines to draw a bezier curve with given controlPoints and lod.
+	void CreateSegments(std::vector<glm::vec3> controlPoints, int lod);
 	// Creates a new bezier curve with controlPoints and lod. Obviously, it also creates the needed lines to draw this curve.
 	void PushBackElement(std::vector<glm::vec3> controlPoints, int lod);
+	// Frees every line instance that forms a bezier curve
+	void FreeBezier(int id);
+	// Changes the lod of a bezier
+	void ChangeLod(int id, int lod);
+	// Changes a control point of a bezier
+	void ChangeControlPoint(int id, int cpID, glm::vec3 cpPos);
+	// Adds a new control point to a bezier
+	void AddControlPoint(int id);
 
 private:
 	// One vector of control points for each bezier curve

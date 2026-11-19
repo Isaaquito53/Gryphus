@@ -403,7 +403,18 @@ namespace Engine {
 
 	void SceneTranslator::updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
 		selectInstance(device, ubo, w, h);
-		moveSelectedCube(device, ubo, w, h, rayLength);
+		// If there is anything selected && T is down -> get ray casted
+		if (m_scene->GetSelection()[0] != -1 && ImGui::IsKeyDown(ImGuiKey_T)) {
+			glm::mat4 fixedProj = ubo.proj;
+			fixedProj[1][1] *= -1;
+			glm::vec3 ray = m_scene->RayCasting(fixedProj, ubo.view, w, h);
+			// If selected is cube -> call TranslateCube && update buffers
+			if (m_scene->GetSelection()[1] == GT_CUBE)
+				moveSelectedCube(device, ray, rayLength);
+			// Else If selected is bezier -> call TranslateBezierControlPoint && update buffers
+			else if (m_scene->GetSelection()[1] == GT_BEZIER)
+				moveSelectedBezierControlPoint(device, ray, rayLength);
+		}
 	}
 
 	void SceneTranslator::selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h) {
@@ -421,12 +432,17 @@ namespace Engine {
 			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
 	}
 
-	void SceneTranslator::moveSelectedCube(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
-		bool moving = m_scene->MoveSelectedBody(ubo.proj, ubo.view, w, h, rayLength);
-		if (moving && m_scene->GetSelection()[1] == GT_CUBE) {
-			m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
-			m_scene->UpdateConnection(m_scene->GetSelection()[0]);
-			m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+	void SceneTranslator::moveSelectedCube(VkDevice device, glm::vec3 ray, float rayLength) {
+		m_scene->TranslateCube(ray, rayLength);
+		m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
+		m_scene->UpdateConnection(m_scene->GetSelection()[0]);
+		m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+	}
+
+	void SceneTranslator::moveSelectedBezierControlPoint(VkDevice device, glm::vec3 ray, float rayLength) {
+		if (m_selectedCtrlPoint != -1) {
+			m_scene->TranslateBezierControlPoint(ray, rayLength, m_selectedCtrlPoint);
+			m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
 		}
 	}
 
@@ -550,7 +566,30 @@ namespace Engine {
 
 			ImGui::Text("Bezier %d", selectedID);
 
+			ImGui::Separator();
+
+			m_lod = m_scene->GetBezier()->GetLod(selectedID);
+			ImGui::SliderInt("Level of detail", &m_lod, 1, 50);
+			if (m_lod != m_scene->GetBezier()->GetLod(selectedID)) {
+				m_scene->GetBezier()->ChangeLod(selectedID, m_lod);
+				m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
+			}
+
+			ImGui::Separator();
+
+			if (ImGui::Button("Add new control point"))
+				m_scene->GetBezier()->AddControlPoint(selectedID);
+
+			ImGui::Text("Bezier control points");
+
+			for (int i = 0; i < m_scene->GetBezier()->GetControlPoints(selectedID).size(); i++) {
+				ImGui::RadioButton(std::to_string(i).c_str(), &m_selectedCtrlPoint, i);
+				ImGui::SameLine();
+			}
+
 			ImGui::End();
 		}
+		else
+			m_selectedCtrlPoint = -1;
 	}
 }

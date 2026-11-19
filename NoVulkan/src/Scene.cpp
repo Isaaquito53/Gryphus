@@ -186,25 +186,18 @@ std::vector<int> Scene::SelectBody(glm::mat4 projection, glm::mat4 view, int w, 
 	return { prevID, prevType, currID, currType };
 }
 
-
-
-void Scene::TranslateCube(glm::vec3 ray) {
+void Scene::TranslateCube(glm::vec3 ray, float rayLength) {
+	m_rayLength = rayLength;
 	Instance inst = m_cube.GetInstances()[m_selection[0]];
-	glm::vec3 camToBody = glm::vec3(inst.translation) - m_cam.m_camPos;
 	glm::vec3 projectedBodyPosition = m_cam.m_camPos + ray * m_rayLength;
 	GetCube()->GetInstance(m_selection[0]).translation = projectedBodyPosition;
 }
 
-bool Scene::MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h, float rayLength) {
+void Scene::TranslateBezierControlPoint(glm::vec3 ray, float rayLength, int ctrlPoint) {
 	m_rayLength = rayLength;
-	glm::mat4 fixedProj = projection;
-	fixedProj[1][1] *= -1;
-	glm::vec3 ray = RayCasting(fixedProj, view, w, h);
-	if (ImGui::IsKeyDown(ImGuiKey_T) && m_selection[0] != -1) {
-		TranslateCube(ray);
-		return true;
-	}
-	return false;
+	glm::vec3 camToBody = GetBezier()->GetCentroid(m_selection[0]) - m_cam.m_camPos;
+	glm::vec3 projectedBodyPosition = m_cam.m_camPos + ray * m_rayLength;
+	GetBezier()->ChangeControlPoint(m_selection[0], ctrlPoint, projectedBodyPosition);
 }
 
 /*

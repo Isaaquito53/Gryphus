@@ -140,10 +140,7 @@ glm::vec3 Bezier::CalculateSegmentPoints(float t, std::vector<glm::vec3> control
 	return p;
 }
 
-void Bezier::PushBackElement(std::vector<glm::vec3> controlPoints, int lod) {
-	m_controlPoints.push_back(controlPoints);
-	m_lod.push_back(lod);
-
+void Bezier::CreateSegments(std::vector<glm::vec3> controlPoints, int lod) {
 	// Get segment points (start/end of every segment used to draw the bezier curve with lod)
 	float step = 1.0 / lod;
 	float t;
@@ -152,14 +149,49 @@ void Bezier::PushBackElement(std::vector<glm::vec3> controlPoints, int lod) {
 		t = step * i;
 		segmentPoints.push_back(CalculateSegmentPoints(t, controlPoints));
 	}
+	// Create lines
+	for (int l = 0; l < lod; l++) {
+		Instance line = { { 1.0, 1.0, 1.0 }, segmentPoints[l], segmentPoints[l + 1], {0.0f, 0.0f, 0.0f} };
+		PushBackInstances(line);
+	}
+}
+
+void Bezier::PushBackElement(std::vector<glm::vec3> controlPoints, int lod) {
+	m_controlPoints.push_back(controlPoints);
+	m_lod.push_back(lod);
 
 	// Keep track of the first line ID
 	m_firstLineID.push_back(*GetNumInstances());
 
-	// Create lines
-	for (int l = 0; l < lod; l++) {
-		Instance line = { { 1.0, 1.0, 1.0 }, segmentPoints[l], segmentPoints[l+1], {0.0f, 0.0f, 0.0f}};
-		PushBackInstances(line);
-	}
+	CreateSegments(controlPoints, lod);
+
 	m_numCurves++;
+}
+
+void Bezier::FreeBezier(int id) {
+	int offset = m_firstLineID[id];
+	for (int l = 0; l < m_lod[id]; l++)
+		EraseInstance(offset);
+}
+
+void Bezier::ChangeLod(int id, int lod) {
+	FreeBezier(id);
+	m_lod[id] = lod;
+	m_firstLineID[id] = *GetNumInstances();
+	CreateSegments(m_controlPoints[id], lod);
+}
+
+void Bezier::ChangeControlPoint(int id, int cpID, glm::vec3 cpPos) {
+	FreeBezier(id);
+	m_controlPoints[id][cpID] = cpPos;
+	m_firstLineID[id] = *GetNumInstances();
+	CreateSegments(m_controlPoints[id], m_lod[id]);
+}
+
+void Bezier::AddControlPoint(int id) {
+	FreeBezier(id);
+	glm::vec3 lastCP = m_controlPoints[id][m_controlPoints[id].size() - 1];
+	m_controlPoints[id].push_back(lastCP);
+	m_firstLineID[id] = *GetNumInstances();
+	CreateSegments(m_controlPoints[id], m_lod[id]);
 }

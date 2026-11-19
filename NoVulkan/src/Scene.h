@@ -37,12 +37,10 @@ public:
 	void MarkBody(std::vector<int> selection);
 	// Returns the (prevID, prevGeomType) & (currID, currGeomType) to change its color from gpu.
 	std::vector<int> SelectBody(glm::mat4 projection, glm::mat4 view, int w, int h);
-	// Changes rayLength using mousewheel
 	// Translates the selected cube to the projected position
-	void TranslateCube(glm::vec3 ray);
-	// Moves a selected body if key_T is down
-	bool MoveSelectedBody(glm::mat4 projection, glm::mat4 view, int w, int h, float rayLength);
-	
+	void TranslateCube(glm::vec3 ray, float rayLength);
+	// Translates the selected control point of the selected bezier curve to the projected position
+	void TranslateBezierControlPoint(glm::vec3 ray, float rayLength, int ctrlPoint);
 
 	//InstanceParams ShowSelectedMenu();
 

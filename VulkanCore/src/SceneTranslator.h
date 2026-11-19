@@ -77,7 +77,8 @@ namespace Engine {
 		// Calls any function related with scene input changes (keys+mouse interaction)
 		void updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
 		void selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h);
-		void moveSelectedCube(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
+		void moveSelectedCube(VkDevice device, glm::vec3 ray, float rayLength);
+		void moveSelectedBezierControlPoint(VkDevice device, glm::vec3 ray, float rayLength);
 		void showCubeMenu(VkDevice device, unsigned int cmdBufferIndex);
 		void showLineMenu(VkDevice device, int lineID);
 		void showBezierMenu(VkDevice device);
@@ -93,12 +94,20 @@ namespace Engine {
 		GeometryBuffers* m_lineBuffs;
 		GeometryBuffers* m_bezierBuffs;
 
-		// ImGui auxs
+		// -- ImGui auxs --
+
+		// - General -
 
 		float m_time = 0.0;
+
+		// - Canopy -
+
 		int m_maxDepth = 0;
 		float m_angL = 25;
 		float m_angR = -35;
+
+		// - Connections -
+
 		glm::vec3 m_p1;
 		glm::vec3 m_p2;
 		bool m_cubeLog = true;
@@ -106,5 +115,11 @@ namespace Engine {
 		int m_connectTo = -1;
 		int m_lineSelected = -1;
 		bool m_showLineMenu = false;
+		
+		// - Bezier -
+
+		// This is needed because before changing the lod of a bezier we need the current lod to free the instance buffer
+		int m_lod = -1;
+		int m_selectedCtrlPoint = -1;
 	};
 }
