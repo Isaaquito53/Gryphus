@@ -1,54 +1,9 @@
 #pragma once
 
 #include "Scene.h"
-#include "buffer.h"
+#include "GeometryBuffers.h"
 
 namespace Engine {
-	const int MAX_INSTANCES = 1024;
-
-	class GeometryBuffers {
-	public:
-		GeometryBuffers() {};
-		~GeometryBuffers() {};
-
-		// Getters
-		VkBuffer GetVertexBuffer() { return vertexBuffer; }
-		VkDeviceMemory GetVertexBufferMemory() { return vertexBufferMemory; }
-
-		VkBuffer GetInstanceBuffer() { return instanceBuffer; }
-		VkDeviceMemory GetInstanceBufferMemory() { return instanceBufferMemory; }
-
-		VkBuffer GetIndexBuffer() { return indexBuffer; }
-		VkDeviceMemory GetIndexBufferMemory() { return indexBufferMemory; }
-
-		// Setter
-		void LinkGeometry(Geometry* sceneGeom) { geom = sceneGeom; }
-
-		// Destroyers
-		void DestroyVkBuffers(VkDevice device);
-
-		// Vertex 
-		void createVertexBuffer(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
-		// Instance
-		void createInstanceBuffer(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
-		// InstanceID = -1: update all instances, Param = NA: update entire instanceID
-		void updateInstanceBuffer(VkDevice device, int instanceID, InstanceParams param);
-		// Index
-		void createIndexBuffer(VkDevice device, VkCommandPool commandPool, VkPhysicalDevice physicalDevice, VkQueue graphicsQueue);
-
-	private:
-		VkBuffer vertexBuffer;
-		VkDeviceMemory vertexBufferMemory;
-
-		VkBuffer instanceBuffer;
-		VkDeviceMemory instanceBufferMemory;
-
-		VkBuffer indexBuffer;
-		VkDeviceMemory indexBufferMemory;
-
-		Geometry* geom;
-	};
-
 	class SceneTranslator
 	{
 	public:
@@ -116,7 +71,7 @@ namespace Engine {
 		int m_connectTo = -1;
 		int m_lineSelected = -1;
 		bool m_showLineMenu = false;
-		
+
 		// - Bezier -
 
 		// This is needed because before changing the lod of a bezier we need the current lod to free the instance buffer
