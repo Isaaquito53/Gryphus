@@ -147,6 +147,10 @@ namespace Engine {
 		m_bezierBuffs->createVertexBuffer(device, commandPool, physicalDevice, graphicsQueue);
 		m_bezierBuffs->createInstanceBuffer(device, commandPool, physicalDevice, graphicsQueue);
 		m_bezierBuffs->createIndexBuffer(device, commandPool, physicalDevice, graphicsQueue);
+
+		m_scene->GetCube()->ClearElements();
+		m_scene->GetLine()->ClearElements();
+		m_scene->GetBezier()->ClearElements();
 	}
 
 	void SceneTranslator::showImGuiOptions(VkDevice device, unsigned int cmdBufferIndex, float engine_time)
@@ -158,13 +162,12 @@ namespace Engine {
 				if (*m_scene->GetCube()->GetNumInstances() > 0) {
 					if (m_scene->GetSelection()[0] == *m_scene->GetCube()->GetNumInstances() - 1 && m_scene->GetSelection()[1] == GT_CUBE)
 						m_scene->SetSelection({ -1, GT_NA });
-					m_scene->EraseConnection(*m_scene->GetCube()->GetNumInstances() - 1);
 				}
 			}
 			if (ImGui::Button("+ Instance")) {
 				glm::vec3 newPos = { float(rand() % 20) - 10,float(rand() % 20) - 10,float(rand() % 20) - 10 };
 				Instance newInst = { {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} };
-				m_scene->PushBackCube(newInst, -1);
+				m_scene->PushBackCube(newInst, -1, CT_NA);
 				m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetCube()->GetInstances().size() - 1, NA);
 			}
 			if (ImGui::Button("Clear Instances"))
@@ -173,38 +176,12 @@ namespace Engine {
 				std::vector<Instance> insts;
 				for (int i = 0; i < MAX_INSTANCES; i++) {
 					glm::vec3 newPos = { float(rand() % 20) - 10,float(rand() % 20) - 10,float(rand() % 20) - 10 };
-					m_scene->PushBackCube({ {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} }, -1);
+					m_scene->PushBackCube({ {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} }, -1, CT_NA);
 				}
 				//m_scene->GetCube()->FillInstances(insts);
 				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
 			}
 			ImGui::Text("NumInstances: %.d", m_scene->GetCube()->GetInstances().size());
-			ImGui::TreePop();
-		}
-		if (ImGui::TreeNode("Line Instances")) {
-			if (ImGui::Button("Clear Instances"))
-				m_scene->ClearLine();
-			ImGui::Text("NumInstances: %.d", m_scene->GetLine()->GetInstances().size());
-			if (ImGui::Button("Add OG line")) {
-				Instance newInst = { {1.0,0.0,0.0}, glm::vec3(0.0,0.0,-0.5), glm::vec3(0.0,0.0,0.5), {0.0,0.0,0.0} };
-				m_scene->PushBackLine(newInst, -1, -1);
-				m_lineBuffs->updateInstanceBuffer(device, m_scene->GetLine()->GetInstances().size() - 1, NA);
-			}
-			ImGui::TreePop();
-		}
-		if (ImGui::TreeNode("Connetions")) {
-			ImGui::SliderFloat3("P1", &m_p1.x, -10.0, 10.0);
-			ImGui::SliderFloat3("P2", &m_p2.x, -10.0, 10.0);
-			if (ImGui::Button("Add connetion")) {
-				Instance newInst1 = { {1.0,1.0,1.0}, m_p1, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} };
-				Instance newInst2 = { {1.0,1.0,1.0}, m_p2, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} };
-				m_scene->PushBackCube(newInst1, m_scene->GetLine()->GetInstances().size());
-				m_scene->PushBackCube(newInst2, m_scene->GetLine()->GetInstances().size());
-				int numCubes = *m_scene->GetCube()->GetNumInstances();
-				m_scene->AddConnection(numCubes - 2, numCubes - 1);
-				m_lineBuffs->updateInstanceBuffer(device, -1, NA);
-				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
-			}
 			ImGui::TreePop();
 		}
 		if (ImGui::TreeNode("Recursive canopy fractal")) {
@@ -223,7 +200,15 @@ namespace Engine {
 		ImGui::Text("Cam position: x: %.3f, y: %.3f, z: %.3f", m_scene->GetCam()->m_camPos.x, m_scene->GetCam()->m_camPos.y, m_scene->GetCam()->m_camPos.z);
 		ImGui::Text("Cam direction: x: %.3f, y: %.3f, z: %.3f", m_scene->GetCam()->m_camDirection.x, m_scene->GetCam()->m_camDirection.y, m_scene->GetCam()->m_camDirection.z);
 
+		ImGui::Separator();
+
 		ImGui::Checkbox("DrawRays?", m_scene->GetDrawRays());
+
+		ImGui::Separator();
+
+		ImGui::Checkbox("Align2D?", m_scene->GetAlign2D());
+		if (*m_scene->GetAlign2D())
+			ImGui::SliderFloat("Y coord", m_scene->GetYAling2D(), -10.0, 10.0);
 
 		ImGui::Separator();
 		ImGui::Text("Total instances: %d", m_scene->GetCube()->GetInstances().size() + m_scene->GetLine()->GetInstances().size());
@@ -232,6 +217,7 @@ namespace Engine {
 				m_scene->SetSelection({ -1, GT_NA });
 			m_scene->ClearCube();
 			m_scene->ClearLine();
+			m_scene->GetBezier()->ClearElements();
 		}
 
 		ImGui::Separator();
@@ -337,12 +323,6 @@ namespace Engine {
 				ImGui::TableNextRow();
 				ImGui::TableSetColumnIndex(0);
 				ImGui::TextUnformatted(std::to_string(row).c_str());
-				int p1 = m_scene->GetLine()->GetP1(row);
-				ImGui::TableSetColumnIndex(1);
-				ImGui::TextUnformatted(std::to_string(p1).c_str());
-				int p2 = m_scene->GetLine()->GetP2(row);
-				ImGui::TableSetColumnIndex(2);
-				ImGui::TextUnformatted(std::to_string(p2).c_str());
 
 			}
 			ImGui::EndTable();
@@ -402,7 +382,6 @@ namespace Engine {
 	}
 
 	void SceneTranslator::updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength) {
-		selectInstance(device, ubo, w, h);
 		// If there is anything selected && T is down -> get ray casted
 		if (m_scene->GetSelection()[0] != -1 && ImGui::IsKeyDown(ImGuiKey_T)) {
 			glm::mat4 fixedProj = ubo.proj;
@@ -415,10 +394,34 @@ namespace Engine {
 			else if (m_scene->GetSelection()[1] == GT_BEZIER)
 				moveSelectedBezierControlPoint(device, ray, rayLength);
 		}
+		if (ImGui::IsMouseReleased(1))
+		{
+			glm::mat4 fixedProj = ubo.proj;
+			fixedProj[1][1] *= -1;
+			glm::vec3 ray = m_scene->RayCasting(fixedProj, ubo.view, w, h);
+			if (ImGui::IsKeyDown(ImGuiKey_C))
+				connectSelection(device, ray, w, h);
+			else
+				selectInstance(device, ray, w, h);
+		}
 	}
 
-	void SceneTranslator::selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h) {
-		std::vector<int> selection = m_scene->SelectBody(ubo.proj, ubo.view, w, h);
+	void SceneTranslator::connectSelection(VkDevice device, glm::vec3 ray, int w, int h) {
+		std::vector<int> selection = m_scene->SelectBody(ray, w, h, false);
+		// If current selected body and connect selection body are both cubes, add connection.
+		if (selection[0] != -1 && selection[1] == GT_CUBE && selection[2] != -1 && selection[3] == GT_CUBE) {
+			m_scene->GetCube()->Attach(selection[0], m_scene->GetBezier()->GetNumCurves(), CT_Start);
+			m_scene->GetCube()->Attach(selection[2], m_scene->GetBezier()->GetNumCurves(), CT_End);
+			glm::vec3 startPos = m_scene->GetCube()->GetInstance(selection[0]).translation;
+			glm::vec3 endPos = m_scene->GetCube()->GetInstance(selection[2]).translation;
+			m_scene->GetBezier()->PushBackElement({ startPos , endPos , endPos }, 10);
+			m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
+			m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
+		}
+	}
+
+	void SceneTranslator::selectInstance(VkDevice device, glm::vec3 ray, int w, int h) {
+		std::vector<int> selection = m_scene->SelectBody(ray, w, h, true);
 		
 		// Update prev selected instance color if it is a cube
 		if (selection[0] != -1 && selection[1] == GT_CUBE)
@@ -433,10 +436,13 @@ namespace Engine {
 	}
 
 	void SceneTranslator::moveSelectedCube(VkDevice device, glm::vec3 ray, float rayLength) {
+		glm::vec3 translation = m_scene->GetCube()->GetInstance(m_scene->GetSelection()[0]).translation;
 		m_scene->TranslateCube(ray, rayLength);
-		m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
-		m_scene->UpdateConnection(m_scene->GetSelection()[0]);
-		m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+		if (translation != m_scene->GetCube()->GetInstance(m_scene->GetSelection()[0]).translation) {
+			m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
+			m_scene->UpdateConnections(m_scene->GetSelection()[0]);
+			m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
+		}
 	}
 
 	void SceneTranslator::moveSelectedBezierControlPoint(VkDevice device, glm::vec3 ray, float rayLength) {
@@ -466,8 +472,8 @@ namespace Engine {
 				// - Update all teh lines in the vkBuffer.
 				if (translation != m_scene->GetCube()->GetInstance(selectedID).translation) {
 					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], TRANSLATION);
-					m_scene->UpdateConnection(selectedID);
-					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+					m_scene->UpdateConnections(selectedID);
+					m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
 				}
 
 				// Scale:
@@ -487,62 +493,42 @@ namespace Engine {
 					m_cubeBuffs->updateInstanceBuffer(device, m_scene->GetSelection()[0], ROTATION);
 				ImGui::TreePop();
 			}
-			if (ImGui::TreeNode("Connections")) {
-				if (m_connectTo >= *m_scene->GetCube()->GetNumInstances())
-					m_connectTo = -1;
-				ImGui::SliderInt("Connect to", &m_connectTo, -1, *m_scene->GetCube()->GetNumInstances()-1);
 
-				if (ImGui::Button("Connect")) {
-					// Connect the selected cube and the other cube to a new line
-					m_scene->GetCube()->Attach(selectedID, m_scene->GetLine()->GetInstances().size());
-					if (m_connectTo != -1)
-						m_scene->GetCube()->Attach(m_connectTo, m_scene->GetLine()->GetInstances().size());
-					// Add connection (linking these cubes to a new line)
-					m_scene->AddConnection(selectedID, m_connectTo);
-					// Update the entire buffer for lines and cubes
-					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
-					m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
-				}
-
-				ImGui::Separator();
-
+			if (ImGui::TreeNode("Connect")) {
 				if (ImGui::Button("Random Connection")) {
+					glm::vec3 currPos = m_scene->GetCube()->GetInstance(selectedID).translation;
 					// Create new node (cube)
-					glm::vec3 newPos = { float(rand() % 20) - 10,float(rand() % 20) - 10,float(rand() % 20) - 10 };
+					glm::vec3 newPos = { float(rand() % 2) - 1,float(rand() % 2) - 1,float(rand() % 2) - 1 };
+					newPos += currPos;
 					Instance newInst = { {1.0,1.0,1.0}, newPos, glm::vec3(1.0,1.0,1.0), {0.0,0.0,0.0} };
-					// Add new connection to the current and new cubes.
-					// When adding a new connection to a cube that is already in the scene, 
-					// instead of doing a push_back we can call Cube.Attach(cubeID, lineID)
-					m_scene->GetCube()->Attach(selectedID, m_scene->GetLine()->GetInstances().size());
-					m_scene->PushBackCube(newInst, m_scene->GetLine()->GetInstances().size());
-					// Add connection (linking these cubes to a new line)
-					m_scene->AddConnection(selectedID, *m_scene->GetCube()->GetNumInstances() - 1);
-					// Update the entire buffer for lines and cubes
-					m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+					m_scene->GetCube()->Attach(selectedID, m_scene->GetBezier()->GetNumCurves(), CT_Start);
+					m_scene->PushBackCube(newInst, m_scene->GetBezier()->GetNumCurves(), CT_End);
+					m_scene->GetBezier()->PushBackElement({ currPos , currPos + (newPos - currPos)/float(2.0) , newPos }, 10);
 					m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
+					m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
 				}
 
-				ImGui::Separator();
+				ImGui::Text("Lines Connected");
 
-				if (m_lineSelected >= m_scene->GetCube()->GetConns(selectedID).size())
-					m_lineSelected = -1;
-				ImGui::SliderInt("Selected line", &m_lineSelected, 0, m_scene->GetCube()->GetConns(selectedID).size() - 1);
-
-				ImGui::Checkbox("Show Selected Line", &m_showLineMenu);
-
-				if (m_showLineMenu && m_lineSelected != -1)
-					showLineMenu(device, m_scene->GetCube()->GetConns(selectedID)[m_lineSelected]);
+				int bSelect = -1;
+				for (int i = 0; i < m_scene->GetCube()->GetConns(selectedID).size(); i++) {
+					int l = m_scene->GetCube()->GetConns(selectedID)[i];
+					ImGui::RadioButton(std::to_string(l).c_str(), &bSelect, l);
+				}
+				if (bSelect != -1) {
+					m_scene->MarkBody({ bSelect, GT_BEZIER });
+					m_cubeBuffs->updateInstanceBuffer(device, selectedID, NA);
+				}
 
 				ImGui::TreePop();
 			}
 
 			if (ImGui::Button("Erase this instance")) {
 				m_scene->SetSelection({ -1, GT_NA });
-				m_scene->EraseConnection(selectedID);
-				m_lineBuffs->updateInstanceBuffer(device, -1, NA);
+				m_scene->EraseCube(selectedID);
+				m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
 				m_cubeBuffs->updateInstanceBuffer(device, -1, NA);
 			}
-			// TODO: Add options to erase this cube and to set a connection to a given cube.
 			ImGui::End();
 		}
 	}
@@ -576,15 +562,19 @@ namespace Engine {
 			}
 
 			ImGui::Separator();
-
+			/*
 			if (ImGui::Button("Add new control point"))
 				m_scene->GetBezier()->AddControlPoint(selectedID);
-
+			*/
 			ImGui::Text("Bezier control points");
 
-			for (int i = 0; i < m_scene->GetBezier()->GetControlPoints(selectedID).size(); i++) {
-				ImGui::RadioButton(std::to_string(i).c_str(), &m_selectedCtrlPoint, i);
-				ImGui::SameLine();
+			ImGui::RadioButton(std::to_string(1).c_str(), &m_selectedCtrlPoint, 1);
+
+			if (ImGui::Button("Erase this instance")) {
+				m_scene->SetSelection({ -1, GT_NA });
+				m_scene->UnattachBezier(selectedID);
+				m_scene->GetBezier()->EraseElement(selectedID);
+				m_bezierBuffs->updateInstanceBuffer(device, -1, NA);
 			}
 
 			ImGui::End();

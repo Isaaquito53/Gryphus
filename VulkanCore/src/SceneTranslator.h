@@ -52,7 +52,7 @@ namespace Engine {
 	class SceneTranslator
 	{
 	public:
-		SceneTranslator() ;
+		SceneTranslator();
 		~SceneTranslator() {};
 
 		// Getters
@@ -76,7 +76,8 @@ namespace Engine {
 
 		// Calls any function related with scene input changes (keys+mouse interaction)
 		void updateThroughInputs(VkDevice device, UniformBufferObject ubo, int w, int h, float rayLength);
-		void selectInstance(VkDevice device, UniformBufferObject ubo, int w, int h);
+		void connectSelection(VkDevice device, glm::vec3 ray, int w, int h);
+		void selectInstance(VkDevice device, glm::vec3 ray, int w, int h);
 		void moveSelectedCube(VkDevice device, glm::vec3 ray, float rayLength);
 		void moveSelectedBezierControlPoint(VkDevice device, glm::vec3 ray, float rayLength);
 		void showCubeMenu(VkDevice device, unsigned int cmdBufferIndex);
@@ -111,7 +112,7 @@ namespace Engine {
 		glm::vec3 m_p1;
 		glm::vec3 m_p2;
 		bool m_cubeLog = true;
-		bool m_lineLog = true;
+		bool m_lineLog = false;
 		int m_connectTo = -1;
 		int m_lineSelected = -1;
 		bool m_showLineMenu = false;

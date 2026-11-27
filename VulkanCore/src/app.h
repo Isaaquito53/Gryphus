@@ -22,7 +22,7 @@ namespace Engine {
 		void recreateSwapChain();
 		void initImgui();
 
-		EngineWindow engineWindow{ WIDTH, HEIGHT, "Vulkan app" };
+		EngineWindow engineWindow{ WIDTH, HEIGHT, "Gryphus" };
 		EngineInstance engineInstance{engineWindow.GetWindow()};
 		EnginePipeline enginePipeline{ "NoVulkan/res/shaders/simple.vert.spv", "NoVulkan/res/shaders/simple.frag.spv", 
 			engineInstance.GetEngineSwapchain().GetFormat(), engineInstance.GetEngineDevice().GetDevice(), 

@@ -1067,8 +1067,8 @@ namespace Engine {
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 		m_sceneTranslator.showImGuiOptions(device, cmdBufferIndex, engine_time);
-		m_sceneTranslator.showImGuiLog();
-		m_sceneTranslator.showImGuiConnections();
+		//m_sceneTranslator.showImGuiLog();
+		//m_sceneTranslator.showImGuiConnections();
 		m_sceneTranslator.showCubeMenu(device, cmdBufferIndex);
 		m_sceneTranslator.showBezierMenu(device);
 		ImGui::Render();

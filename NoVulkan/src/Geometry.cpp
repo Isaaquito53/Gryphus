@@ -35,16 +35,16 @@ void Geometry::EraseInstance(int id) {
 
 Cube::Cube() {
 	SetVertices({
-			{{-1.0f, -1.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
-			{{1.0f, -1.0f, 1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
-			{{1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+			{{-1.0f, -1.0f, 1.0f}, {0.25f, 0.25f, 0.25f}, {0.0f, 0.0f}},
+			{{1.0f, -1.0f, 1.0f}, {0.5f, 0.5f, 0.5f}, {1.0f, 0.0f}},
+			{{1.0f, 1.0f, 1.0f}, {0.75f, 0.75f, 0.75f}, {1.0f, 1.0f}},
 			{{-1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-			{{1.0f, 1.0f, -1.0f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
-			{{1.0f, -1.0f, -1.0f}, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
-			{{-1.0f, -1.0f, -1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f}},
+			{{1.0f, 1.0f, -1.0f}, {0.75f, 0.75f, 0.75f}, {1.0f, 1.0f}},
+			{{1.0f, -1.0f, -1.0f}, {0.5f, 0.5f, 0.5f}, {1.0f, 0.0f}},
+			{{-1.0f, -1.0f, -1.0f}, {0.25f, 0.25f, 0.25f}, {0.0f, 0.0f}},
 			{{-1.0f, 1.0f, -1.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
 		});
-	PushBackElement({ {1.0, 1.0, 1.0}, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(1.0f, 1.0f, 1.0f), {0.0f, 0.0f, 0.0f} }, -1);
+	PushBackElement({ {1.0, 1.0, 1.0}, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(1.0f, 1.0f, 1.0f), {0.0f, 0.0f, 0.0f} }, -1, CT_NA);
 	SetIndices({
 			0, 1, 2, 2, 3, 0,
 			4, 5, 6, 6, 7, 4,
@@ -55,37 +55,57 @@ Cube::Cube() {
 		});
 }
 
-void Cube::PushBackElement(Instance inst, int lineID) {
+void Cube::PushBackElement(Instance inst, int bezierID, ConnectionType connType) {
 	PushBackInstances(inst);
-	conns.push_back({ {lineID} });
-	if (lineID != -1)
-		GetActionLog()->PushLog({ AC_Attach, *GetNumInstances() - 1, lineID});
+	m_connBezier.push_back({ {bezierID} });
+	m_connType.push_back({ connType });
+	if (bezierID != -1)
+		GetActionLog()->PushLog({ AC_Attach, *GetNumInstances() - 1, bezierID });
 }
 
-void Cube::Attach(int c, int l) {
-	conns[c].push_back(l);
-	if (l != -1)
-		GetActionLog()->PushLog({AC_Attach, c, l});
+void Cube::Attach(int cubeID, int bezierID, ConnectionType connType) {
+	m_connBezier[cubeID].push_back(bezierID);
+	m_connType[cubeID].push_back(connType);
+	if (bezierID != -1)
+		GetActionLog()->PushLog({AC_Attach, cubeID, bezierID });
 }
 
 void Cube::Unattach(int c, int l) {
 	if (c != -1) {
-		if (conns[c].size() >= 0) {
-			for (int i = 0; i < conns[c].size(); i++) {
-				if (conns[c][i] == l)
-					conns[c].erase(conns[c].begin() + i);
+		if (m_connBezier[c].size() >= 0) {
+			for (int i = 0; i < m_connBezier[c].size(); i++) {
+				if (m_connBezier[c][i] == l)
+					m_connBezier[c].erase(m_connBezier[c].begin() + i);
 			}
 		}
 		else
-			conns[c][0] = -1;
+			m_connBezier[c][0] = -1;
 		GetActionLog()->PushLog({ AC_Unattach, c, l });
 	}
 }
 
-
 void Cube::ClearElements() {
 	ClearInstances();
-	conns.clear();
+	m_connBezier.clear();
+	m_connType.clear();
+}
+
+void Cube::EraseConns(int id) {
+	if (id >= 0 && id < m_connBezier.size() && id < m_connType.size()) {
+		m_connBezier.erase(m_connBezier.begin() + id);
+		m_connType.erase(m_connType.begin() + id);
+	}
+}
+
+void Cube::EraseConn(int id, int connID) {
+	for (int i = 0; i < m_connBezier[id].size(); i++) {
+		if (m_connBezier[id][i] == connID) {
+			m_connBezier[id].erase(m_connBezier[id].begin() + i);
+			m_connType[id].erase(m_connType[id].begin() + i);
+		}
+		if (i < m_connBezier[id].size() && m_connBezier[id][i] > connID)
+			m_connBezier[id][i]--;
+	}
 }
 
 Line::Line() {
@@ -101,16 +121,12 @@ Line::Line() {
 
 void Line::PushBackElement(Instance inst, int cube1, int cube2) {
 	PushBackInstances(inst);
-	p1s.push_back(cube1);
-	p2s.push_back(cube2);
 	if (cube1 != -1 && cube2 != -1)
 		GetActionLog()->PushLog({ AC_Conn, *GetNumInstances() - 1, cube1, cube2 });
 }
 
 void Line::ClearElements() {
 	ClearInstances();
-	p1s.clear();
-	p2s.clear();
 }
 
 Bezier::Bezier() {
@@ -125,11 +141,16 @@ Bezier::Bezier() {
 }
 
 glm::vec3 Bezier::GetCentroid(int id) {
+	/*
 	glm::vec3 c = glm::vec3(0.0);
 	float n = m_controlPoints[id].size();
 	for (int i = 0; i < int(n); i++)
 		c += m_controlPoints[id][i];
 	return c / n;
+	*/
+	float n = m_controlPoints[id].size();
+	glm::vec3 d = m_controlPoints[id][n - 1] - m_controlPoints[id][0];
+	return m_controlPoints[id][0] + d / float(2.0);
 }
 
 glm::vec3 Bezier::CalculateSegmentPoints(float t, std::vector<glm::vec3> controlPoints) {
@@ -168,10 +189,30 @@ void Bezier::PushBackElement(std::vector<glm::vec3> controlPoints, int lod) {
 	m_numCurves++;
 }
 
+void Bezier::ClearElements() {
+	ClearInstances();
+	m_numCurves = 0;
+	m_controlPoints.clear();
+	m_firstLineID.clear();
+	m_lod.clear();
+}
+
 void Bezier::FreeBezier(int id) {
 	int offset = m_firstLineID[id];
 	for (int l = 0; l < m_lod[id]; l++)
 		EraseInstance(offset);
+	// once you clean the lines of the bezier you want to delete, you should update every firstLineID below
+	offset = 0;
+	for (int nextID = 0; nextID < m_numCurves; nextID++) 
+		if (m_firstLineID[nextID] > m_firstLineID[id])
+			m_firstLineID[nextID] -= m_lod[id];
+}
+
+void Bezier::UpdateFirstLineID(int id) {
+	if (id != 0)
+		m_firstLineID[id] = m_firstLineID[id - 1] + m_lod[id - 1];
+	else
+		m_firstLineID[id] = 0;
 }
 
 void Bezier::ChangeLod(int id, int lod) {
@@ -194,4 +235,12 @@ void Bezier::AddControlPoint(int id) {
 	m_controlPoints[id].push_back(lastCP);
 	m_firstLineID[id] = *GetNumInstances();
 	CreateSegments(m_controlPoints[id], m_lod[id]);
+}
+
+void Bezier::EraseElement(int id) {
+	FreeBezier(id);
+	m_controlPoints.erase(m_controlPoints.begin() + id);
+	m_firstLineID.erase(m_firstLineID.begin() + id);
+	m_lod.erase(m_lod.begin() + id);
+	m_numCurves--;
 }

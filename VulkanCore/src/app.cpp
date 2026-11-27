@@ -21,8 +21,8 @@ namespace Engine {
 	// then	the scene parameter "m_rayLength" is updated with the global parameter.						    / \ 
 	void ChangeRayLenght(GLFWwindow* window, double xoffset, double yoffset) {
 		rayLength += (float)yoffset;
-		if (rayLength < 1.0f)
-			rayLength = 1.0f;
+		if (rayLength < 2.0f)
+			rayLength = 2.0f;
 		if (rayLength > 45.0f)
 			rayLength = 45.0f;
 	}
